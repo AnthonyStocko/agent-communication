@@ -1,0 +1,152 @@
+"""Profils produits : une application à promouvoir = un fichier JSON déclaratif.
+
+Les profils livrés sont dans `agent_communication/produits/*.json` ; d'autres peuvent être déposés dans le dossier
+`COMMUNICATION_PROFILS_DIR`. Ajouter une application ne demande aucun changement du code : seulement un fichier,
+vérifié ici à la lecture.
+"""
+import glob
+import json
+import os
+import re
+
+from agent_communication import config
+from agent_communication.erreurs import ErreurCommunication
+
+DOSSIER_LIVRES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "produits")
+CLE_VALIDE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+DEPOT_VALIDE = re.compile(r"[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}")
+CHEMIN_VALIDE = re.compile(r"[A-Za-z0-9_.@/+-]{1,200}")
+JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+SAISONS = ("hiver", "printemps", "ete", "automne")
+MODES_LECTURE = ("texte", "lignes", "json")
+FREQUENCE_MIN, FREQUENCE_MAX = 1, 14
+MAX_CARACTERES_FICHIER = 20_000
+
+
+def _erreur(fichier, raison):
+    return ErreurCommunication(f"Profil produit {os.path.basename(fichier)} invalide : {raison}.")
+
+
+def _texte(p, cle, fichier, obligatoire=True):
+    v = p.get(cle)
+    if not isinstance(v, str) or (obligatoire and not v.strip()):
+        raise _erreur(fichier, f"« {cle} » doit être un texte non vide")
+    return v.strip()
+
+
+def _chemin_valide(chemin):
+    return isinstance(chemin, str) and bool(CHEMIN_VALIDE.fullmatch(chemin)) and ".." not in chemin.split("/") \
+        and not chemin.startswith("/")
+
+
+def valider(p, fichier="profil"):
+    """Vérifie un profil et le renvoie normalisé. Lève ErreurCommunication (sans recopier le contenu)."""
+    if not isinstance(p, dict):
+        raise _erreur(fichier, "ce n'est pas un objet JSON")
+    cle = _texte(p, "cle", fichier)
+    if not CLE_VALIDE.fullmatch(cle):
+        raise _erreur(fichier, "« cle » : minuscules, chiffres et tirets seulement")
+    depot = _texte(p, "depot", fichier)
+    if not DEPOT_VALIDE.fullmatch(depot):
+        raise _erreur(fichier, "« depot » doit avoir la forme propriétaire/dépôt")
+    for c in ("nom", "description", "ton", "appel_action"):
+        _texte(p, c, fichier)
+    branche = p.get("branche") or "main"
+    if not isinstance(branche, str) or not CHEMIN_VALIDE.fullmatch(branche):
+        raise _erreur(fichier, "« branche » invalide")
+    for c in ("cibles", "reseaux", "hashtags_base"):
+        if not isinstance(p.get(c), list) or not all(isinstance(x, str) and x.strip() for x in p[c]):
+            raise _erreur(fichier, f"« {c} » doit être une liste de textes")
+    if not p["cibles"] or not p["reseaux"]:
+        raise _erreur(fichier, "« cibles » et « reseaux » ne peuvent pas être vides")
+    freq = p.get("frequence_hebdo", 3)
+    if not isinstance(freq, int) or isinstance(freq, bool) or not FREQUENCE_MIN <= freq <= FREQUENCE_MAX:
+        raise _erreur(fichier, f"« frequence_hebdo » doit être un entier de {FREQUENCE_MIN} à {FREQUENCE_MAX}")
+    creneaux = p.get("creneaux")
+    if not isinstance(creneaux, list) or not creneaux:
+        raise _erreur(fichier, "« creneaux » doit être une liste non vide")
+    for c in creneaux:
+        if not isinstance(c, dict) or c.get("jour") not in JOURS or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d",
+                                                                                         str(c.get("heure", ""))):
+            raise _erreur(fichier, "chaque créneau doit avoir un « jour » (lundi…dimanche) et une « heure » HH:MM")
+    if len({(c["jour"], c["heure"]) for c in creneaux}) != len(creneaux):
+        raise _erreur(fichier, "deux créneaux identiques")
+    lecture = p.get("lecture")
+    if not isinstance(lecture, dict) or not isinstance(lecture.get("readme"), dict):
+        raise _erreur(fichier, "« lecture.readme » manquant")
+    lus = set()
+    for f in [lecture["readme"]] + list(lecture.get("fichiers") or []):
+        if not isinstance(f, dict) or not _chemin_valide(f.get("chemin")):
+            raise _erreur(fichier, "chaque fichier lu doit avoir un « chemin » relatif valide")
+        maxi = f.get("max_caracteres", 4000)
+        if not isinstance(maxi, int) or isinstance(maxi, bool) or not 100 <= maxi <= MAX_CARACTERES_FICHIER:
+            raise _erreur(fichier, f"« max_caracteres » doit être compris entre 100 et {MAX_CARACTERES_FICHIER}")
+        if f is not lecture["readme"] and f.get("mode", "texte") not in MODES_LECTURE:
+            raise _erreur(fichier, "« mode » de lecture : texte, lignes ou json")
+        lus.add(f["chemin"])
+    for c, (mini, maxi, defaut) in {"commits_max": (1, 100, 30), "releases_max": (1, 100, 5),
+                                    "jours_premiere_lecture": (1, 365, 30)}.items():
+        v = lecture.get(c, defaut)
+        if not isinstance(v, int) or isinstance(v, bool) or not mini <= v <= maxi:
+            raise _erreur(fichier, f"« lecture.{c} » doit être un entier de {mini} à {maxi}")
+    fonctions = p.get("fonctionnalites")
+    if not isinstance(fonctions, list) or not fonctions:
+        raise _erreur(fichier, "« fonctionnalites » doit être une liste non vide")
+    cles = set()
+    for f in fonctions:
+        if not isinstance(f, dict) or not all(isinstance(f.get(c), str) and f[c].strip()
+                                               for c in ("cle", "libelle", "description")):
+            raise _erreur(fichier, "chaque fonctionnalité a une « cle », un « libelle » et une « description »")
+        if f["cle"] in cles:
+            raise _erreur(fichier, "deux fonctionnalités ont la même clé")
+        cles.add(f["cle"])
+        preuves = f.get("preuves")
+        if not isinstance(preuves, list) or not preuves:
+            raise _erreur(fichier, "chaque fonctionnalité doit avoir au moins une preuve dans le dépôt")
+        for pr in preuves:
+            if not isinstance(pr, dict) or not isinstance(pr.get("fichier"), str) or pr["fichier"] not in lus \
+                    or not isinstance(pr.get("motif"), str) or not pr["motif"].strip():
+                raise _erreur(fichier, "chaque preuve cite un fichier lu (README ou « lecture.fichiers ») et un motif")
+    saisons = p.get("destinations_saison") or {}
+    if not isinstance(saisons, dict) or any(s not in SAISONS or not isinstance(v, list)
+                                            or not all(isinstance(d, str) and d.strip() for d in v)
+                                            for s, v in saisons.items()):
+        raise _erreur(fichier, "« destinations_saison » : hiver, printemps, ete, automne -> listes")
+    p = dict(p)
+    p["cle"], p["depot"], p["branche"], p["frequence_hebdo"] = cle, depot, branche, freq
+    return p
+
+
+def _fichiers():
+    fichiers = sorted(glob.glob(os.path.join(DOSSIER_LIVRES, "*.json")))
+    dossier = config.dossier_profils_supplementaires()
+    if dossier:
+        fichiers += sorted(glob.glob(os.path.join(dossier, "*.json")))
+    return fichiers
+
+
+def charger_tous():
+    """Tous les profils, par clé. Un profil invalide ou une clé en double arrête tout (message explicite)."""
+    profils = {}
+    for fichier in _fichiers():
+        try:
+            with open(fichier, encoding="utf-8") as f:
+                brut = json.load(f)
+        except (OSError, ValueError):
+            raise _erreur(fichier, "fichier illisible ou JSON mal formé") from None
+        p = valider(brut, fichier)
+        if p["cle"] in profils:
+            raise _erreur(fichier, f"la clé « {p['cle']} » est déjà utilisée par un autre profil")
+        profils[p["cle"]] = p
+    return profils
+
+
+def charger(cle):
+    cle = str(cle or "").strip().lower()
+    profils = charger_tous()
+    if not cle and len(profils) == 1:
+        return next(iter(profils.values()))
+    if cle not in profils:
+        connus = ", ".join(sorted(profils)) or "aucun"
+        raise ErreurCommunication(f"Produit inconnu. Produits disponibles : {connus}.")
+    return profils[cle]

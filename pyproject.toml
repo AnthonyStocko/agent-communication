@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-communication"
+version = "0.1.0"
+description = "Agent communication : idées de contenu pour promouvoir les applications sur les réseaux sociaux"
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.setuptools]
+packages = ["agent_communication"]
+
+[tool.setuptools.package-data]
+agent_communication = ["produits/*.json"]
