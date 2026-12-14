@@ -13,4 +13,4 @@ dependencies = []
 packages = ["agent_communication"]
 
 [tool.setuptools.package-data]
-agent_communication = ["produits/*.json"]
+agent_communication = ["produits/*.json", "perimetre.json"]

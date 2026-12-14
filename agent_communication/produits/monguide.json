@@ -3,6 +3,7 @@
   "nom": "Mon guide",
   "depot": "AnthonyStocko/Monguide",
   "branche": "main",
+  "site": {"depot": "AnthonyStocko/monguide-site", "branche": "main", "nom": "site vitrine de Mon guide"},
   "description": "Application de guide touristique sur mesure (France et Europe) : elle prépare un séjour jour par jour, avec une carte interactive des étapes.",
   "langue": "fr",
   "ton": "chaleureux, concret et inspirant, jamais publicitaire ; vouvoiement ; phrases courtes ; peu d'émojis",
