@@ -8,7 +8,8 @@ Règles non négociables :
   `published` n'est qu'une note posée par l'utilisatrice.
 - **Deux écritures : ses propres données** (`DATA_DIR/communication`, ou `COMMUNICATION_DIR`), **et les livrables du
   site vitrine** (`CHARTE.md`, `textes/`, `DECISIONS.md`) dans le seul dépôt de `agent_communication/perimetre.json`
-  (`AnthonyStocko/monguide-site`), via `ecriture.py` et le jeton `COMMUNICATION_SITE_GITHUB_TOKEN`. Le dépôt de chaque
+  (`AnthonyStocko/monguide-site`), via `ecriture.py` et un jeton d'écriture limité à ce dépôt (celui que fournit l'agent chef par
+  `configurer(jeton_ecriture=...)`, sinon `COMMUNICATION_SITE_GITHUB_TOKEN`). Le dépôt de chaque
   application reste en lecture seule (GET sur l'API GitHub uniquement) ; rien n'est écrit ailleurs sur GitHub, dans
   la mémoire commune de l'agent chef ni ailleurs. Ajouter une autre écriture est un changement de cadrage, qui se
   décide ici.
@@ -28,8 +29,10 @@ Règles non négociables :
   erreur du modèle ou de GitHub n'apparaît dans un message d'erreur, une réponse ou un journal.
 - **Aucun secret** (jeton, mot de passe, clé) dans le dépôt, qui est public, ni dans une réponse, un message
   d'erreur, un journal ou ses données. Le jeton de lecture des applications est de lecture seule
-  (`COMMUNICATION_GITHUB_TOKEN`, à défaut `GITHUB_TOKEN`) ; le jeton d'écriture `COMMUNICATION_SITE_GITHUB_TOKEN`
-  est limité au seul dépôt du site (permission « Contents »), sans repli sur un autre jeton ; aucune clé de modèle ici : la rédaction passe par `rediger`, fourni par l'agent chef.
+  (`COMMUNICATION_GITHUB_TOKEN`, à défaut `GITHUB_TOKEN`) ; le jeton d'écriture (fourni par l'agent chef, jeton
+  court de la GitHub App des agents, sinon `COMMUNICATION_SITE_GITHUB_TOKEN`) est limité au seul dépôt du site
+  (permission « Contents »), n'est demandé qu'après la vérification de `perimetre.json`, sans repli sur un autre
+  jeton ; aucune clé de modèle ici : la rédaction passe par `rediger`, fourni par l'agent chef.
 - **Multi-produits sans code métier.** Une application = un profil JSON (`agent_communication/produits/` ou
   `COMMUNICATION_PROFILS_DIR`) ; rien de propre à une application dans le code Python.
 - **Bibliothèque, pas de serveur.** L'agent chef importe `configurer`, `profils`, `etat`, `preparer_generation`,

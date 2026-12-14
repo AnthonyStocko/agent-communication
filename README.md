@@ -124,7 +124,9 @@ refusée avec un message clair) ; la branche avance sans forcer — si elle a bo
 n'est modifié. Dépôt encore vide : le premier fichier crée le premier commit, le reste suit en un commit. Aucun
 fichier n'est jamais supprimé. Le dépôt visé est vérifié à **chaque** appel contre `agent_communication/perimetre.json`
 (livré avec le paquet : ni un profil ni la configuration ne peuvent l'élargir) ; un profil dont le site serait le
-dépôt de l'application ou un autre dépôt est refusé. Jeton dédié `COMMUNICATION_SITE_GITHUB_TOKEN`, sans repli.
+dépôt de l'application ou un autre dépôt est refusé. Jeton : celui que fournit l'agent chef (`configurer(jeton_ecriture=...)` : jeton d'une heure de la GitHub App des
+agents, limité au dépôt demandé, demandé seulement après la vérification du périmètre), sinon le jeton dédié
+`COMMUNICATION_SITE_GITHUB_TOKEN` ; jamais de repli sur un jeton aux droits plus larges.
 
 Les livrables restent dans le dépôt : l'agent n'appelle aucun autre agent, l'agent chef fait l'intermédiaire.
 Chaque livraison est retenue dans ses données (date, livrable, commit, fichiers) et apparaît dans `etat`.
@@ -172,6 +174,9 @@ import agent_communication as communication
 # À chaque demande : configuration (en mémoire, jamais sur disque) et modèle de rédaction de l'agent chef.
 # rediger(consigne: str) -> dict (ou texte JSON) ; sans valeurs, l'environnement du processus est lu.
 communication.configurer(valeurs_du_coffre, rediger=llm.ask_json)
+# Facultatif : jeton_ecriture(depot) -> jeton court d'écriture du seul dépôt demandé (GitHub App des agents) ;
+# passe avant COMMUNICATION_SITE_GITHUB_TOKEN. None le retire.
+communication.configurer(valeurs_du_coffre, rediger=llm.ask_json, jeton_ecriture=app.jeton)
 
 communication.profils()                       # produits suivis
 communication.etat()                          # idées par statut, dernière génération, fréquence
@@ -223,7 +228,7 @@ Lues dans le processus de l'agent chef (ou passées par `configurer`, depuis son
 |---|---|
 | `COMMUNICATION_GITHUB_TOKEN` | jeton GitHub **en lecture seule** pour lire les dépôts des applications (Monguide est privé) : jeton à granularité fine, permission « Contents » en lecture sur ces dépôts. À défaut, `GITHUB_TOKEN` est utilisé |
 | `GITHUB_TOKEN` | repli de lecture, déjà présent dans l'agent chef |
-| `COMMUNICATION_SITE_GITHUB_TOKEN` | jeton GitHub **d'écriture du seul dépôt du site** : jeton à granularité fine limité à `AnthonyStocko/monguide-site`, permission « Contents » en lecture et écriture (rien d'autre). Aucun repli : sans lui, rien n'est livré |
+| `COMMUNICATION_SITE_GITHUB_TOKEN` | jeton GitHub **d'écriture du seul dépôt du site** : jeton à granularité fine limité à `AnthonyStocko/monguide-site`, permission « Contents » en lecture et écriture (rien d'autre). Inutile si l'agent chef fournit un jeton (GitHub App des agents). Aucun repli : sans l'un ni l'autre, rien n'est livré |
 | `DATA_DIR` | dossier des données de l'agent chef (`/data` sur le serveur P2) ; l'agent écrit dans `DATA_DIR/communication` |
 | `COMMUNICATION_DIR` | facultatif : autre dossier pour les données de l'agent |
 | `COMMUNICATION_PROFILS_DIR` | facultatif : dossier de profils produits supplémentaires (`*.json`) |

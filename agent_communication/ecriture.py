@@ -6,8 +6,9 @@ livrée avec le paquet et n'est lue nulle part ailleurs : ni un profil, ni la co
 Chaque appel vérifie le dépôt visé ; le dépôt d'une application (Monguide) n'y figure jamais et reste en lecture
 seule (depot.py, autre jeton).
 
-Jeton : COMMUNICATION_SITE_GITHUB_TOKEN seulement (jeton à granularité fine, « Contents » en lecture et écriture
-sur le seul dépôt du site), sans repli sur un autre jeton. Une livraison = un seul commit sur la branche du site
+Jeton : celui que fournit l'agent chef (GitHub App des agents : jeton d'une heure, « Contents » en écriture sur le
+seul dépôt demandé, après la vérification du périmètre ci-dessous), sinon COMMUNICATION_SITE_GITHUB_TOKEN (jeton à
+granularité fine, « Contents » en lecture et écriture sur le seul dépôt du site), sans repli sur un autre jeton. Une livraison = un seul commit sur la branche du site
 (API Git : arbre, commit, avance de la branche sans forcer). Aucun fichier n'est jamais supprimé. Ce qui revient
 de GitHub n'apparaît jamais dans un message.
 """
@@ -28,8 +29,9 @@ FICHIER_PERIMETRE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pe
 METHODES = ("GET", "POST", "PATCH", "PUT")   # jamais DELETE
 SHA_VALIDE = re.compile(r"[0-9a-f]{40}")
 CHEMIN_VALIDE = re.compile(r"[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*")
-MESSAGE_SANS_JETON = ("COMMUNICATION_SITE_GITHUB_TOKEN manque : jeton GitHub à granularité fine, permission "
-                      "« Contents » en lecture et écriture sur le seul dépôt du site vitrine.")
+MESSAGE_SANS_JETON = ("Aucun moyen d'écrire dans le dépôt du site : configure la GitHub App des agents dans l'agent "
+                      "chef, ou COMMUNICATION_SITE_GITHUB_TOKEN (jeton GitHub à granularité fine, permission "
+                      "« Contents » en lecture et écriture sur le seul dépôt du site vitrine).")
 
 
 def depots_autorises():
@@ -87,7 +89,7 @@ def _api(depot, methode, chemin, corps=None, brut=False, **params):
     depot = autorise(depot)
     if methode not in METHODES:
         raise ErreurCommunication("Opération refusée sur le dépôt du site.")
-    jeton = config.jeton_ecriture_site()
+    jeton = config.jeton_ecriture_site(depot)   # après autorise : jamais demandé pour un autre dépôt
     if not jeton:
         raise ErreurCommunication(MESSAGE_SANS_JETON)
     q = urllib.parse.urlencode({k: v for k, v in params.items() if v not in (None, "")})
@@ -110,8 +112,8 @@ def _sha(valeur):
 def message_erreur(e, depot):
     """Message prêt à afficher pour une erreur de GitHub sur le dépôt du site (code HTTP seulement)."""
     if e.code in (401, 403):
-        return (f"Écriture refusée par GitHub sur {depot} : vérifie COMMUNICATION_SITE_GITHUB_TOKEN (« Contents » "
-                "en lecture et écriture sur ce dépôt) et que la branche n'exige pas de pull request.")
+        return (f"Écriture refusée par GitHub sur {depot} : vérifie le jeton d'écriture (GitHub App des agents ou "
+                "COMMUNICATION_SITE_GITHUB_TOKEN, « Contents » en lecture et écriture sur ce dépôt) et que la branche n'exige pas de pull request.")
     if e.code == 404:
         return (f"Dépôt du site {depot} ou sa branche introuvable : dépôt à créer, ou jeton sans accès à ce "
                 "dépôt.")

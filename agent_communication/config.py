@@ -6,8 +6,13 @@ processus. Rien n'est écrit en dur, et aucune valeur n'est jamais écrite sur d
 import os
 import threading
 
+from agent_communication.erreurs import ErreurCommunication
+
 _verrou = threading.Lock()
-_etat = {"valeurs": None, "rediger": None}
+_etat = {"valeurs": None, "rediger": None, "jeton_ecriture": None}
+_NON_FOURNI = object()
+MESSAGE_FOURNISSEUR = ("Jeton d'écriture du dépôt du site indisponible : vérifie la GitHub App des agents dans la "
+                       "configuration de l'agent chef.")
 
 # Réglages lus par l'agent : schéma publié pour la carte « Configuration » de l'agent chef (noms et aides
 # seulement, jamais de valeur). DATA_DIR et GITHUB_TOKEN, déjà réglés pour l'agent chef, sont aussi lus.
@@ -26,9 +31,10 @@ SCHEMA_CONFIGURATION = {
             "libelle": "Jeton GitHub d'écriture du dépôt du site vitrine",
             "secret": True,
             "obligatoire": False,
-            "aide": "Jeton à granularité fine limité au seul dépôt AnthonyStocko/monguide-site, permission "
-                    "« Contents » en lecture et écriture : l'agent y dépose CHARTE.md, les textes du site et "
-                    "DECISIONS.md. Aucun repli sur un autre jeton ; sans lui, rien n'est écrit.",
+            "aide": "Inutile si la GitHub App des agents est configurée dans l'agent chef (elle fournit un jeton "
+                    "d'une heure, limité au dépôt du site). Sinon : jeton à granularité fine limité au seul dépôt "
+                    "AnthonyStocko/monguide-site, permission « Contents » en lecture et écriture. Aucun repli sur "
+                    "un autre jeton ; sans l'un ni l'autre, rien n'est écrit.",
         },
         "COMMUNICATION_DIR": {
             "libelle": "Dossier des données de l'agent communication",
@@ -46,10 +52,18 @@ SCHEMA_CONFIGURATION = {
 }
 
 
-def configurer(valeurs=None, rediger=None):
+def configurer(valeurs=None, rediger=None, jeton_ecriture=_NON_FOURNI):
     """Donne à l'agent sa configuration (dictionnaire nom -> valeur, gardé en mémoire) et la fonction de rédaction
-    du modèle (`rediger(consigne) -> dict`, fournie par l'agent chef). `valeurs=None` : l'environnement est lu."""
+    du modèle (`rediger(consigne) -> dict`, fournie par l'agent chef). `valeurs=None` : l'environnement est lu.
+
+    `jeton_ecriture(depot) -> str` (facultatif, fourni par l'agent chef) : jeton court d'écriture du seul dépôt
+    demandé (GitHub App des agents). Il n'est appelé que pour un dépôt déjà vérifié par perimetre.json et passe
+    avant COMMUNICATION_SITE_GITHUB_TOKEN ; None le retire, l'omettre garde le précédent."""
+    if jeton_ecriture is not _NON_FOURNI and jeton_ecriture is not None and not callable(jeton_ecriture):
+        raise TypeError("jeton_ecriture doit être une fonction (depot) -> jeton.")
     with _verrou:
+        if jeton_ecriture is not _NON_FOURNI:
+            _etat["jeton_ecriture"] = jeton_ecriture
         _etat["valeurs"] = None if valeurs is None else {str(k): str(v) for k, v in dict(valeurs).items()
                                                          if v is not None}
         if rediger is not None:
@@ -73,9 +87,27 @@ def jeton_github():
     return valeur("COMMUNICATION_GITHUB_TOKEN") or valeur("GITHUB_TOKEN")
 
 
-def jeton_ecriture_site():
-    """Jeton d'écriture du dépôt du site vitrine : COMMUNICATION_SITE_GITHUB_TOKEN seulement (aucun repli, pour ne
-    jamais écrire avec un jeton aux droits plus larges). Jamais affiché."""
+def ecriture_configuree():
+    """Un moyen d'écrire dans le dépôt du site existe : fournisseur de l'agent chef ou jeton dédié."""
+    return _etat["jeton_ecriture"] is not None or bool(valeur("COMMUNICATION_SITE_GITHUB_TOKEN"))
+
+
+def jeton_ecriture_site(depot=None):
+    """Jeton d'écriture du dépôt du site vitrine `depot` (déjà vérifié par perimetre.json) : celui du fournisseur
+    de l'agent chef s'il y en a un (jeton court limité à ce dépôt), sinon COMMUNICATION_SITE_GITHUB_TOKEN. Aucun
+    repli sur un jeton aux droits plus larges. Jamais affiché ; l'erreur d'un fournisseur n'est jamais recopiée,
+    sauf une ErreurCommunication, déjà prête à afficher."""
+    fournisseur = _etat["jeton_ecriture"]
+    if fournisseur is not None and depot:
+        try:
+            jeton = str(fournisseur(depot) or "").strip()
+        except ErreurCommunication:
+            raise
+        except Exception:
+            raise ErreurCommunication(MESSAGE_FOURNISSEUR) from None
+        if not jeton:
+            raise ErreurCommunication(MESSAGE_FOURNISSEUR)
+        return jeton
     return valeur("COMMUNICATION_SITE_GITHUB_TOKEN")
 
 

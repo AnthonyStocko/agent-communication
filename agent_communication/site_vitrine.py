@@ -86,7 +86,7 @@ def _parametres(produit, livrable, consigne):
         raise ErreurCommunication(f"Consigne trop longue : {MAX_CONSIGNE} caractères au plus.")
     if not config.redacteur():
         raise ErreurCommunication("Le modèle de rédaction n'est pas branché (configurer(rediger=...)).")
-    if not config.jeton_ecriture_site():
+    if not config.ecriture_configuree():
         raise ErreurCommunication(ecriture.MESSAGE_SANS_JETON)
     return profil, livrable, consigne
 
