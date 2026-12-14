@@ -112,7 +112,7 @@ def _sha(valeur):
 def message_erreur(e, depot):
     """Message prêt à afficher pour une erreur de GitHub sur le dépôt du site (code HTTP seulement)."""
     if e.code in (401, 403):
-        return (f"Écriture refusée par GitHub sur {depot} : vérifie le jeton d'écriture (GitHub App des agents ou "
+        return (f"Écriture refusée par GitHub sur {depot} (HTTP {e.code}) : vérifie le jeton d'écriture (GitHub App des agents ou "
                 "COMMUNICATION_SITE_GITHUB_TOKEN, « Contents » en lecture et écriture sur ce dépôt) et que la branche n'exige pas de pull request.")
     if e.code == 404:
         return (f"Dépôt du site {depot} ou sa branche introuvable : dépôt à créer, ou jeton sans accès à ce "
@@ -124,8 +124,12 @@ def message_erreur(e, depot):
 
 def verifier_acces(depot):
     """Le dépôt du site existe et le jeton peut y écrire, avant toute rédaction (lecture seule). Lève ErreurApi
-    (404 : dépôt absent ou invisible ; 403 : jeton sans écriture)."""
+    (404 : dépôt absent ou invisible ; 403 : jeton sans écriture). Le champ `permissions.push` de GitHub ne vaut que
+    pour un jeton personnel : avec un jeton d'installation de GitHub App (fourni par l'agent chef), il peut valoir
+    false alors que l'App écrit ; ce jeton a déjà été obtenu avec « Contents » en écriture, le champ est ignoré."""
     infos = _api(depot, "GET", "")
+    if config.jeton_ecriture_fourni():
+        return
     if isinstance(infos, dict) and (infos.get("permissions") or {}).get("push") is False:
         raise ErreurApi("HTTP 403", 403)
 

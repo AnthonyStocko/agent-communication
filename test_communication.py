@@ -692,6 +692,16 @@ class TestSiteJetonFourni(BaseSite):
         self.assertTrue(all(j == "jeton-court-app" for _, _, j in self.site.appels))
         self.assertNotIn("jeton-court-app", communication.texte(r) + self.fichier_donnees())
 
+    def test_push_false_ignore_avec_un_jeton_d_installation(self):
+        """GitHub répond permissions.push = false pour un jeton d'installation d'App qui peut pourtant écrire."""
+        self.site.push = False
+        self.fournir()
+        self.livrer()
+        self.assertEqual(self.site.commits, [["CHARTE.md", "DECISIONS.md"]])
+        communication.configurer(None, jeton_ecriture=None)   # jeton personnel : la vérification reste
+        with self.assertRaises(communication.ErreurCommunication):
+            self.livrer()
+
     def test_fournisseur_prioritaire_sur_le_jeton_dedie(self):
         self.fournir()
         self.livrer()

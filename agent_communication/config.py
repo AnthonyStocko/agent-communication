@@ -92,6 +92,12 @@ def ecriture_configuree():
     return _etat["jeton_ecriture"] is not None or bool(valeur("COMMUNICATION_SITE_GITHUB_TOKEN"))
 
 
+def jeton_ecriture_fourni():
+    """Le jeton d'écriture vient du fournisseur de l'agent chef (jeton d'installation de la GitHub App, demandé
+    avec « Contents » en écriture : GitHub l'aurait refusé sans cette permission)."""
+    return _etat["jeton_ecriture"] is not None
+
+
 def jeton_ecriture_site(depot=None):
     """Jeton d'écriture du dépôt du site vitrine `depot` (déjà vérifié par perimetre.json) : celui du fournisseur
     de l'agent chef s'il y en a un (jeton court limité à ce dépôt), sinon COMMUNICATION_SITE_GITHUB_TOKEN. Aucun
