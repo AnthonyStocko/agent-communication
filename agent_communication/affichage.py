@@ -62,4 +62,8 @@ def texte(resultat):
         parties.append(f"• refus « {m['motif']} » : {m['nombre']}")
     for t in resultat.get("tendances") or []:
         parties.append(f"• {t}")
+    for chemin in resultat.get("fichiers_site") or []:
+        parties.append(f"• {chemin}")
+    for d in resultat.get("decisions_notees") or []:
+        parties.append(f"• Décision : {d['decision']} — raison : {d['raison']}")
     return "\n".join(p for p in parties if p)

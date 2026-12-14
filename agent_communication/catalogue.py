@@ -9,7 +9,7 @@ import json
 import os
 import re
 
-from agent_communication import config
+from agent_communication import config, ecriture
 from agent_communication.erreurs import ErreurCommunication
 
 DOSSIER_LIVRES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "produits")
@@ -114,7 +114,31 @@ def valider(p, fichier="profil"):
         raise _erreur(fichier, "« destinations_saison » : hiver, printemps, ete, automne -> listes")
     p = dict(p)
     p["cle"], p["depot"], p["branche"], p["frequence_hebdo"] = cle, depot, branche, freq
+    if p.get("site") is not None:
+        p["site"] = _site(p["site"], depot, p["nom"].strip(), fichier)
     return p
+
+
+def _site(site, depot_application, nom, fichier):
+    """Site vitrine (facultatif) : dépôt où l'agent dépose ses livrables. Il doit faire partie du périmètre
+    d'écriture (perimetre.json) et ne jamais être le dépôt de l'application, qui reste en lecture seule."""
+    if not isinstance(site, dict):
+        raise _erreur(fichier, "« site » doit être un objet")
+    depot = site.get("depot")
+    if not isinstance(depot, str) or not DEPOT_VALIDE.fullmatch(depot.strip()):
+        raise _erreur(fichier, "« site.depot » doit avoir la forme propriétaire/dépôt")
+    depot = depot.strip()
+    if depot.lower() == depot_application.lower():
+        raise _erreur(fichier, "« site.depot » ne peut pas être le dépôt de l'application (lecture seule)")
+    if depot.lower() not in (d.lower() for d in ecriture.depots_autorises()):
+        raise _erreur(fichier, "« site.depot » hors du périmètre d'écriture de l'agent")
+    branche = site.get("branche") or "main"
+    if not isinstance(branche, str) or not CHEMIN_VALIDE.fullmatch(branche):
+        raise _erreur(fichier, "« site.branche » invalide")
+    libelle = site.get("nom") or f"site vitrine de {nom}"
+    if not isinstance(libelle, str) or not libelle.strip() or len(libelle) > 100:
+        raise _erreur(fichier, "« site.nom » doit être un texte court")
+    return {"depot": ecriture.autorise(depot), "branche": branche, "nom": libelle.strip()}
 
 
 def _fichiers():

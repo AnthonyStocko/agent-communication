@@ -5,6 +5,11 @@
 Proposer, pour chaque application de l'utilisatrice, des idées de contenu prêtes à produire pour Instagram et
 Facebook, ancrées dans ce que l'application fait vraiment, et affiner ces idées au fil de ses retours.
 
+Pour Mon guide, il prépare aussi le **site vitrine** (phase 1 du projet) : analyse de l'application,
+positionnement, charte éditoriale et graphique (`CHARTE.md`), textes du site et journal des décisions
+(`DECISIONS.md`), qu'il dépose lui-même dans le dépôt `AnthonyStocko/monguide-site`, **seul dépôt où il peut
+écrire** (voir « 6. Livrer le site vitrine »).
+
 ## Ce qu'il fait
 
 C'est un **moteur multi-produits** : chaque application est un **profil produit** déclaratif, un fichier JSON
@@ -50,8 +55,8 @@ idée est signalé (« lance une génération »). Replanifier une semaine rempl
 
 ### 4. S'ancrer dans le code et les données réelles de l'application
 
-Le dépôt de l'application n'est lu **que lorsqu'une génération est lancée** (`generer`), en lecture seule (GET sur
-l'API GitHub), et **jamais en entier** :
+Le dépôt de l'application n'est lu **que lorsqu'une génération est lancée** (`generer`, ou `livrer` pour le site
+vitrine), en lecture seule (GET sur l'API GitHub, jeton de lecture), et **jamais en entier** :
 
 - le `README.md`, tronqué (6 000 caractères pour Mon guide) et la liste de ses titres ;
 - les fichiers clés listés par le profil, réduits à l'utile : lignes de routes (`src/App.jsx`), catégories de lieux,
@@ -81,16 +86,64 @@ ajoutés, longueur, émojis, points d'exclamation). À la génération suivante,
 plus fréquents, les taux de validation par format, les tendances de retouche (« les textes sont souvent
 raccourcis ») et les trois dernières retouches (avant/après). `lecons(produit)` montre ce qui est retenu.
 
+### 6. Livrer le site vitrine (Mon guide)
+
+Le profil d'un produit peut déclarer un site vitrine (`site` : dépôt, branche, nom). Pour Mon guide :
+`AnthonyStocko/monguide-site`, branche `main`. Deux livrables, chacun en deux temps (`preparer_livrable` sans
+aucun effet, puis `livrer`) :
+
+- **`charte`** : `CHARTE.md` — analyse de Mon guide (d'après les seules fonctionnalités vérifiées), positionnement,
+  charte éditoriale (ton, vocabulaire, libellés exacts de l'interface), charte graphique (palette, typographies
+  libres, icônes open source), visuels à produire (captures réelles de l'application, outils gratuits) et interdits ;
+- **`textes`** : textes du site, un fichier Markdown par page dans `textes/` (`textes/accueil.md`…), rédigés selon
+  `CHARTE.md`, qui doit donc déjà être déposée. Un texte existant non renvoyé reste tel quel.
+
+`livrer` lit le dépôt Monguide comme une génération (lecture seule, ciblée), vérifie les fonctionnalités, s'assure
+que le dépôt du site existe et que son jeton peut y écrire (sinon il s'arrête avant de rédiger), lit les
+fichiers actuels du site (`CHARTE.md`, `DECISIONS.md`, `textes/`), demande le livrable au modèle de l'agent chef
+(contenu des dépôts entre délimiteurs, comme donnée), puis vérifie chaque fichier :
+
+- chemin limité au livrable (`CHARTE.md`, ou `textes/<page>.md` en minuscules) ; `DECISIONS.md` n'est jamais écrit
+  par le modèle ;
+- texte borné (20 000 caractères pour la charte, 8 000 par texte) ;
+- fonctionnalités citées toutes vérifiées dans le dépôt, et aucune mention d'une fonctionnalité dont la preuve
+  manque ;
+- aucune allégation invérifiable : nombre d'utilisateurs, d'avis ou de téléchargements, note sur 5, presse
+  (« ils parlent de nous »), récompense, prix. Un fichier qui en contient est écarté.
+
+Chaque choix de conception est une **décision** (une phrase de décision, une de raison) ajoutée à `DECISIONS.md`
+sous la forme `## AAAA-MM-JJ · agent communication`, `Décision`, `Raison` : l'existant est gardé tel quel, rien
+n'est réécrit ni supprimé. Sans décision, rien n'est écrit. La première fois, l'agent y note aussi ses choix de
+fonctionnement (commit direct, sections de la charte, textes en Markdown dans `textes/`, journal par ajout). Aucune
+question n'est posée : l'agent prend la décision la plus raisonnable et la note. La consigne demande la gratuité
+totale (outils open source et offres gratuites permanentes seulement, aucun nom de domaine payant).
+
+**Écriture** : un seul commit par livraison, **directement sur `main`** (aucune relecture n'est prévue pendant le
+projet : une pull request resterait ouverte ; si la branche venait à exiger une pull request, l'écriture serait
+refusée avec un message clair) ; la branche avance sans forcer — si elle a bougé entre-temps, rien
+n'est modifié. Dépôt encore vide : le premier fichier crée le premier commit, le reste suit en un commit. Aucun
+fichier n'est jamais supprimé. Le dépôt visé est vérifié à **chaque** appel contre `agent_communication/perimetre.json`
+(livré avec le paquet : ni un profil ni la configuration ne peuvent l'élargir) ; un profil dont le site serait le
+dépôt de l'application ou un autre dépôt est refusé. Jeton dédié `COMMUNICATION_SITE_GITHUB_TOKEN`, sans repli.
+
+Les livrables restent dans le dépôt : l'agent n'appelle aucun autre agent, l'agent chef fait l'intermédiaire.
+Chaque livraison est retenue dans ses données (date, livrable, commit, fichiers) et apparaît dans `etat`.
+
 ## Ce qu'il ne fait jamais
 
 - **Publier** quoi que ce soit sur un réseau social, ni se connecter à Instagram ou Facebook : il propose, la
   publication reste à l'utilisatrice (le statut `published` n'est qu'une note). Il ne touche pas à l'agent Instagram
   (`mon-guide-agent-instagram`).
-- **Écrire ailleurs que dans ses propres données** (`DATA_DIR/communication/communication.json`) : ni dans le dépôt
-  d'une application (lecture seule), ni dans la mémoire commune de l'agent chef, ni sur GitHub.
+- **Écrire ailleurs que dans ses propres données** (`DATA_DIR/communication/communication.json`) **et dans le dépôt
+  du site vitrine** (`AnthonyStocko/monguide-site`, seul dépôt de `perimetre.json`) : jamais dans le dépôt d'une
+  application (Monguide reste en lecture seule), ni dans un autre dépôt, ni dans la mémoire commune de l'agent chef.
+  Il ne supprime jamais un fichier du site.
 - **Écrire sans confirmation** : chaque action qui écrit a sa fonction `preparer_...`, sans aucun effet.
-- **Lire le dépôt en dehors d'une génération**, ou le lire en entier.
-- **Mettre en avant une fonctionnalité non vérifiée** dans le code, inventer un chiffre, un avis ou un prix.
+- **Lire le dépôt d'une application en dehors d'une génération** (`generer`, `livrer`), ou le lire en entier.
+- **Mettre en avant une fonctionnalité non vérifiée** dans le code, inventer un chiffre, un avis, un prix, un logo de
+  presse ou une récompense — ni dans une idée, ni sur le site vitrine.
+- **Utiliser ou recommander un service payant** pour le site : ni abonnement, ni essai limité, ni nom de domaine
+  payant.
 - **Montrer un secret ou un contenu de tiers** : ni jeton dans une réponse, une erreur ou ses données ; ni texte
   d'une erreur du modèle ou de GitHub ; ni auteur de commit.
 - **Ouvrir un serveur** : c'est une bibliothèque.
@@ -141,15 +194,23 @@ communication.preparer_frequence("monguide", 4); communication.regler_frequence(
 communication.calendrier("monguide")                    # plannings enregistrés
 communication.lecons("monguide")                        # ce qui est retenu des retours
 communication.schema_idee()                             # forme JSON d'une idée
+
+# Site vitrine : livrables écrits dans le seul dépôt du site (AnthonyStocko/monguide-site)
+communication.preparer_livrable("monguide", "charte")   # sans effet : dit ce qui sera lu et écrit
+communication.livrer("monguide", "charte")              # CHARTE.md + DECISIONS.md, un commit sur main
+communication.livrer("monguide", "textes", consigne="ajoute une page « Comment ça marche »")   # textes/*.md
 ```
 
 Chaque fonction renvoie un dictionnaire avec une clé `resume` (texte prêt à afficher) ; `texte(resultat)` donne le
 texte complet pour une discussion. `ErreurCommunication` est levée quand une demande est refusée ou impossible
 (produit, statut, format ou semaine inconnus, refus sans motif, transition de statut interdite, modèle non branché,
-dépôt illisible, aucune idée conforme) ; son message est prêt à afficher.
+dépôt illisible, aucune idée conforme ; livrable inconnu, produit sans site vitrine, jeton d'écriture absent,
+dépôt du site introuvable ou non modifiable, charte absente avant les textes, aucun fichier conforme ou aucune
+décision notée) ; son message est prêt à afficher.
 
 Paires « préparer puis exécuter » : `preparer_generation` / `generer`, `preparer_decision` / `decider`,
-`preparer_planning` / `planifier`, `preparer_frequence` / `regler_frequence`. Le reste est en lecture seule.
+`preparer_planning` / `planifier`, `preparer_frequence` / `regler_frequence`, `preparer_livrable` / `livrer`. Le
+reste est en lecture seule. `livrer` renvoie aussi `depot`, `commit`, `fichiers_site` et `decisions_notees`.
 
 `SCHEMA_CONFIGURATION` décrit les réglages pour la carte « Configuration » de l'agent chef (noms, aides ; jamais de
 valeur), comme pour l'agent comptable.
@@ -162,6 +223,7 @@ Lues dans le processus de l'agent chef (ou passées par `configurer`, depuis son
 |---|---|
 | `COMMUNICATION_GITHUB_TOKEN` | jeton GitHub **en lecture seule** pour lire les dépôts des applications (Monguide est privé) : jeton à granularité fine, permission « Contents » en lecture sur ces dépôts. À défaut, `GITHUB_TOKEN` est utilisé |
 | `GITHUB_TOKEN` | repli de lecture, déjà présent dans l'agent chef |
+| `COMMUNICATION_SITE_GITHUB_TOKEN` | jeton GitHub **d'écriture du seul dépôt du site** : jeton à granularité fine limité à `AnthonyStocko/monguide-site`, permission « Contents » en lecture et écriture (rien d'autre). Aucun repli : sans lui, rien n'est livré |
 | `DATA_DIR` | dossier des données de l'agent chef (`/data` sur le serveur P2) ; l'agent écrit dans `DATA_DIR/communication` |
 | `COMMUNICATION_DIR` | facultatif : autre dossier pour les données de l'agent |
 | `COMMUNICATION_PROFILS_DIR` | facultatif : dossier de profils produits supplémentaires (`*.json`) |
@@ -181,7 +243,9 @@ Copier `agent_communication/produits/monguide.json` sous un autre nom (dans ce d
   `jours_premiere_lecture` ;
 - `fonctionnalites` : `cle`, `libelle`, `description` et `preuves` (`{fichier, motif}`, le fichier devant faire
   partie de ceux lus) ;
-- `destinations_saison` (facultatif) : `hiver`, `printemps`, `ete`, `automne`.
+- `destinations_saison` (facultatif) : `hiver`, `printemps`, `ete`, `automne` ;
+- `site` (facultatif) : `depot`, `branche` (`main` par défaut), `nom` — le dépôt doit figurer dans `perimetre.json`
+  (l'y ajouter est un changement de cadrage) et ne jamais être le dépôt de l'application.
 
 Le profil est vérifié à la lecture ; une erreur l'indique sans rien générer. Le jeton de lecture doit couvrir le
 nouveau dépôt.
@@ -190,7 +254,7 @@ nouveau dépôt.
 
     python -m unittest discover -p 'test_*.py'
 
-GitHub et le modèle y sont simulés : aucun appel réseau.
+GitHub (dépôt de l'application et dépôt du site) et le modèle y sont simulés : aucun appel réseau.
 
 ## Fichiers
 
@@ -202,5 +266,7 @@ GitHub et le modèle y sont simulés : aucun appel réseau.
 - `agent_communication/memoire.py` : décisions et mémoire des retours
 - `agent_communication/planning.py` : fréquence et calendrier éditorial
 - `agent_communication/stockage.py` : données de l'agent (un fichier JSON, écriture atomique)
+- `agent_communication/site_vitrine.py` : livrables du site vitrine (charte, textes, DECISIONS.md) et leur vérification
+- `agent_communication/ecriture.py` : écriture GitHub limitée aux dépôts de `perimetre.json` (un commit, sans forcer)
 - `agent_communication/config.py`, `erreurs.py`, `affichage.py` : réglages, exception, mise en texte
 - `pyproject.toml` : rend le dépôt installable — `test_communication.py` : tests

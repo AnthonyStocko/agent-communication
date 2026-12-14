@@ -2,7 +2,9 @@
 
 Bibliothèque installée comme dépendance dans l'agent chef (agent-manager) et appelée dans son processus, sans
 serveur. Chaque application est un « profil produit » déclaratif (agent_communication/produits/*.json, ou dossier
-COMMUNICATION_PROFILS_DIR) ; le premier est Mon guide (`monguide`). L'agent ne publie jamais rien.
+COMMUNICATION_PROFILS_DIR) ; le premier est Mon guide (`monguide`). L'agent ne publie jamais rien sur les réseaux.
+Sa seule écriture hors de ses données : les livrables du site vitrine (CHARTE.md, textes, DECISIONS.md), dans le
+seul dépôt de perimetre.json (AnthonyStocko/monguide-site) ; le dépôt de l'application reste en lecture seule.
 
 Chaque fonction renvoie un dictionnaire avec une clé « resume » (texte prêt à afficher) ; `texte(resultat)` en fait
 un texte complet pour une discussion. Une action qui écrit se fait en deux temps : `preparer_...` vérifie et dit ce
@@ -30,8 +32,12 @@ Exemple, dans l'agent chef :
     communication.planifier("monguide")            # après confirmation
     communication.preparer_frequence("monguide", 4); communication.regler_frequence("monguide", 4)
     communication.calendrier("monguide"); communication.lecons("monguide"); communication.etat()
+
+    communication.preparer_livrable("monguide", "charte")   # site vitrine : ne lit rien, n'écrit rien
+    communication.livrer("monguide", "charte")              # après confirmation : CHARTE.md + DECISIONS.md
+    communication.livrer("monguide", "textes")              # textes/<page>.md + DECISIONS.md, selon la charte
 """
-from agent_communication import affichage, generation, memoire
+from agent_communication import affichage, generation, memoire, site_vitrine
 from agent_communication import catalogue as _profils
 from agent_communication import planning as _calendrier
 from agent_communication import stockage
@@ -47,6 +53,8 @@ preparer_planning = _calendrier.preparer_planning
 planifier = _calendrier.planifier
 preparer_frequence = _calendrier.preparer_frequence
 regler_frequence = _calendrier.regler_frequence
+preparer_livrable = site_vitrine.preparer_livrable
+livrer = site_vitrine.livrer
 texte = affichage.texte
 
 
@@ -107,14 +115,18 @@ def etat(produit=None):
                 compte[i["statut"]] = compte.get(i["statut"], 0) + 1
         gen = donnees["generations"].get(cle) or {}
         freq = _calendrier.frequence(donnees, tous[cle])
+        livraison = (donnees["livraisons"].get(cle) or [{}])[-1]
         produits.append({"cle": cle, "nom": tous[cle]["nom"], "depot": tous[cle]["depot"], "idees": compte,
-                         "derniere_generation": gen.get("date", ""), "frequence_hebdo": freq})
+                         "derniere_generation": gen.get("date", ""), "frequence_hebdo": freq,
+                         "site": (tous[cle].get("site") or {}).get("depot", ""), "derniere_livraison": livraison})
         lignes.append(f"{tous[cle]['nom']} : {compte['draft']} à valider, {compte['approved']} validée(s), "
                       f"{compte['published']} publiée(s), {compte['rejected']} refusée(s) ; {freq} publication(s) "
-                      f"par semaine ; dernière génération : {gen.get('date', '')[:10] or 'jamais'}.")
+                      f"par semaine ; dernière génération : {gen.get('date', '')[:10] or 'jamais'}."
+                      + (f" Dernière livraison au site : {livraison['livrable']} le {livraison['date'][:10]}."
+                         if livraison.get("livrable") and livraison.get("date") else ""))
     return {"resume": " ".join(lignes) or "Aucun produit.", "produits_etat": produits}
 
 
 __all__ = ["ErreurCommunication", "SCHEMA", "SCHEMA_CONFIGURATION", "calendrier", "configurer", "decider", "etat", "generer", "idee", "idees",
-           "lecons", "planifier", "preparer_decision", "preparer_frequence", "preparer_generation",
-           "preparer_planning", "profils", "regler_frequence", "schema_idee", "texte"]
+           "lecons", "livrer", "planifier", "preparer_decision", "preparer_frequence", "preparer_generation",
+           "preparer_livrable", "preparer_planning", "profils", "regler_frequence", "schema_idee", "texte"]

@@ -22,6 +22,14 @@ SCHEMA_CONFIGURATION = {
             "aide": "Jeton à granularité fine, « Contents » en lecture seule sur les dépôts des applications promues "
                     "(Monguide est privé). À défaut, GITHUB_TOKEN de l'agent chef est utilisé.",
         },
+        "COMMUNICATION_SITE_GITHUB_TOKEN": {
+            "libelle": "Jeton GitHub d'écriture du dépôt du site vitrine",
+            "secret": True,
+            "obligatoire": False,
+            "aide": "Jeton à granularité fine limité au seul dépôt AnthonyStocko/monguide-site, permission "
+                    "« Contents » en lecture et écriture : l'agent y dépose CHARTE.md, les textes du site et "
+                    "DECISIONS.md. Aucun repli sur un autre jeton ; sans lui, rien n'est écrit.",
+        },
         "COMMUNICATION_DIR": {
             "libelle": "Dossier des données de l'agent communication",
             "secret": False,
@@ -63,6 +71,12 @@ def redacteur():
 def jeton_github():
     """Jeton de lecture GitHub : COMMUNICATION_GITHUB_TOKEN, à défaut GITHUB_TOKEN. Jamais affiché."""
     return valeur("COMMUNICATION_GITHUB_TOKEN") or valeur("GITHUB_TOKEN")
+
+
+def jeton_ecriture_site():
+    """Jeton d'écriture du dépôt du site vitrine : COMMUNICATION_SITE_GITHUB_TOKEN seulement (aucun repli, pour ne
+    jamais écrire avec un jeton aux droits plus larges). Jamais affiché."""
+    return valeur("COMMUNICATION_SITE_GITHUB_TOKEN")
 
 
 def dossier_donnees():

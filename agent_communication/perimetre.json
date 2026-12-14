@@ -1,0 +1,4 @@
+{
+  "aide": "Seuls dépôts où l'agent communication peut écrire (livrables du site vitrine). Toute modification de cette liste est un changement de cadrage, qui se décide dans ce dépôt (CLAUDE.md).",
+  "depots_ecriture": ["AnthonyStocko/monguide-site"]
+}

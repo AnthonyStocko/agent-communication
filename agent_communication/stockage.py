@@ -1,4 +1,5 @@
-"""Données de l'agent : un fichier JSON dans son dossier (idées, générations, calendrier, mémoire des retours).
+"""Données de l'agent : un fichier JSON dans son dossier (idées, générations, calendrier, mémoire des retours,
+livraisons au site vitrine).
 
 Écriture atomique (fichier temporaire puis remplacement) et verrou : l'agent chef peut l'appeler depuis plusieurs
 fils. Aucun secret n'y est rangé.
@@ -17,7 +18,8 @@ _verrou = threading.RLock()
 
 
 def _vide():
-    return {"version": VERSION, "idees": {}, "generations": {}, "calendrier": {}, "frequences": {}, "memoire": {}}
+    return {"version": VERSION, "idees": {}, "generations": {}, "calendrier": {}, "frequences": {}, "memoire": {},
+            "livraisons": {}}
 
 
 def chemin():
