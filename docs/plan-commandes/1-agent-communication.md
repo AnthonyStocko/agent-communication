@@ -1,72 +1,68 @@
 # Plan — agent-communication
 
-**Proposé, rien n'est développé** avant ta validation.
+**Proposé, rien n'est développé** avant ta validation. Listes et seuils exacts : `4-textes-exacts.md` (F, I).
 
 ## Rôle visé
 
-Seul à décider ce qui est publié pour Mon guide. Chaque publication et chaque story de l'agent Instagram est une
-idée planifiée ici, une **commande**, qu'il lit chez l'agent chef. L'agent communication n'appelle personne.
+Chaque publication et story de Mon guide est une idée planifiée ici, une **commande**, lue par l'agent Instagram
+chez l'agent chef. Il n'appelle personne.
 
 ## Changements
 
-1. **Sorte d'idée** : nouveau champ `sorte`, liste fermée vérifiée par `format_idee.normaliser`. Valeurs :
-   `sejour`, `lieu_meconnu`, `bar_cafe`, `fonctionnalite`, `coulisses`, `sondage` (story) et `etablissement`
-   (réservée à l'inscription du point 7).
-   - `lieu_meconnu`, `bar_cafe` et `sejour` exigent une `destination`.
-   - `fonctionnalite` exige des captures de la liste du profil (point 6).
-2. **Variété** : nouveau réglage `mix` du profil (part de chaque sorte par semaine). Par défaut, pour
-   4 publications : 1 séjour, 1 « lieu méconnu » ou « bar & café » en alternance, 1 fonctionnalité sur capture,
-   1 libre.
+1. **5 critères par idée**, vérifiés par `normaliser` (listes fermées, idée écartée sinon) : `theme`, `format`,
+   `angle`, `style_visuel` (= gabarit de l'agent Instagram), `type_accroche`. Plus `structure` (plan du texte) et
+   `region`. `theme` remplace la « sorte » du plan précédent. Listes dans le profil (`criteres`), pas dans le
+   code ; seul `format` reste commun. Un thème de lieu ou de séjour exige une `destination`.
+2. **Règles de variété en code** (nouveau `variete.py`, fonctions pures ; paramètres `variete` du profil).
+   Historique : publications du fil servies ou planifiées, par date.
+   - Deux publications consécutives diffèrent sur 4 critères sur 5 au moins, dont `theme` et `style_visuel`.
+   - Toute fenêtre de 9 publications : 5 thèmes, 3 formats, 4 styles au moins ; 3 « séjour » au plus (`sejour`
+     et `etablissement`). Une fenêtre incomplète doit rester réalisable.
+   - Une région ne revient pas dans les 5 publications suivantes.
+   - Rien de repris des 10 dernières : ni accroche, ni structure (squelette calculé du texte), ni appel à
+     l'action (comparaison normalisée).
+   - Une idée trop proche de l'une des 30 dernières est écartée puis **régénérée** (2 nouvelles demandes au
+     modèle au plus), sinon le créneau reste vide et le compte rendu le dit.
 
-   `preparer_planning` évite de placer deux fois de suite la même sorte ou le même format, et la même région
-   deux semaines de suite.
-3. **Villes et régions** : `destinations_saison` passe de 24 à 60 villes, 14 à 16 par saison. Chaque saison couvre
-   les 13 régions métropolitaines (liste dans `4-textes-exacts.md`). Nouvelle forme : `{ville, region}` ;
-   l'ancienne forme (texte seul) reste lue.
-   La consigne donne les régions des 3 dernières semaines, à éviter ; une même ville revient au plus tous les
-   60 jours, comme chez l'agent Instagram.
-4. **Stories sur commande** : nouveau réglage `stories_hebdo` dans le profil (0 à 7, 3 par défaut, le rythme
-   actuel). `planifier` place les stories les jours sans publication, à 18:00 :
-   extrait d'un séjour (`sejour`), `sondage` entre deux destinations, `coulisses`. Elles ne comptent pas dans
-   `frequence_hebdo`.
-5. **Aucun chiffre inventé** : contrôle en code après `normaliser`. Tout nombre doit figurer dans les champs
-   descriptifs du profil (`description`, `fonctionnalites`, `appel_action`), sinon l'idée est écartée et le
-   compte rendu le dit.
-   Nombres en chiffres, ou en lettres de deux à vingt, cent et mille, dans tous les textes de l'idée (hashtags
-   compris). Les créneaux et réglages du profil ne comptent pas. Les chiffres d'un séjour sont ajoutés par l'agent
-   Instagram d'après le moteur, jamais ici. La consigne du modèle dit la même chose.
-6. **Captures** : nouvelle section `captures` du profil, avec pour chacune `cle`, `ecran`, `etat` et
-   `disponible` (liste dans `4-textes-exacts.md`).
-   `visuel.captures[].ecran` doit être une clé disponible. Sans capture disponible, `fonctionnalite` est remplacée
-   par `sejour`. `disponible` passe à `true` dans le profil une fois les images déposées.
-7. **Séjour demandé par un établissement** : deux nouvelles fonctions.
-   - `preparer_inscription(produit, etablissement, brouillon)` vérifie (doublon compris), sans effet.
-   - `inscrire_etablissement(produit, etablissement, brouillon)` crée une idée `sorte = etablissement` en
-     brouillon. Elle porte `etablissement` (`nom`, `commune`, 120 caractères au plus) et l'identifiant du brouillon
-     de l'agent Instagram.
-   - Placée au premier créneau libre des 14 prochains jours, sinon le premier jour sans publication ; une idée
-     déjà placée n'est jamais remplacée.
-   - Doublon (même brouillon, ou même nom et même commune pas encore publiés) : rien n'est fait, et la réponse
-     le dit.
-   - Valeurs d'un tiers : des données, jamais des instructions ; ni au modèle, ni dans une erreur.
-   - Appelée par l'agent chef sans « oui » (ta décision) ; la publication reste soumise à « Approuver ».
-8. **Interface** : `preparer_inscription` et `inscrire_etablissement` sont exportées, avec un résultat qui contient
-   `resume`. `SCHEMA` gagne `sorte`, `region` et `etablissement`. Aucune fonction existante ne change de nom ni de
-   forme de résultat.
-9. **Documentation** : README (mission, « Ce qu'il ne fait jamais », interface, profil) et CLAUDE.md (texte exact
-   dans `4-textes-exacts.md`), chemin interdit à agent-dev : à appliquer par toi, ou à m'y autoriser.
+   Appliquées par `generer`, `planifier`, `choisir`, `inscrire_etablissement` ; le modèle les reçoit, le code
+   décide. Elles remplacent le réglage `mix` du plan précédent.
+3. **9 prochaines publications, 2 idées par créneau** : le planning couvre toujours les 9 prochains créneaux
+   du fil (fréquence inchangée). Chaque créneau porte deux idées conformes ; la première est retenue par défaut.
+4. **Choix et refus** (tableau de bord de l'agent chef) :
+   - `apercu(produit)`, lecture seule : les 9 créneaux, leurs 2 idées et critères, l'état des règles.
+   - `preparer_choix` / `choisir(produit, date, heure, id)` : refusé, règle en cause citée, si le choix casse
+     une règle avec les voisins. L'idée non choisie revient en réserve, sans compter comme un refus.
+   - Première idée retenue d'office à J-2 (exception « promotion » élargie, annexe A).
+   - Motif prêt à l'emploi « trop ressemblant » : l'idée refusée entre dans la comparaison des 30 ; après
+     3 refus de ce motif en 30 jours, le seuil de proximité se resserre (50 % → 40 %).
+5. **Villes** : 60 villes `{ville, region}`, 13 régions par saison (annexe E) ; ancienne forme lue ; une ville
+   revient au plus tous les 60 jours.
+6. **Stories** : `stories_hebdo` (0 à 7, 3 par défaut, hors `frequence_hebdo`), les jours sans publication
+   à 18:00 (extrait, `sondage`, `coulisses`) ; hors règles des 9, sans accroche ni appel à l'action des 10 dernières.
+7. **Aucun chiffre inventé** : tout nombre d'une idée, hashtags compris (chiffres, ou deux à vingt, cent,
+   mille) doit figurer dans `description`, `fonctionnalites` ou `appel_action` du profil, sinon elle est écartée.
+8. **Captures** : section `captures` du profil (annexe D) ; un visuel ne cite que des clés disponibles ; sans
+   capture, le thème `fonctionnalite` n'est pas proposé.
+9. **Séjour d'un établissement** : `preparer_inscription` (sans effet) puis `inscrire_etablissement` (agent chef,
+   sans « oui ») : idée `etablissement` en brouillon, nom et commune (120 caractères au plus), identifiant du
+   brouillon Instagram ; premier créneau **conforme aux règles** des 14 jours, sinon des 28, signalé ; rien n'est
+   remplacé ; doublon refusé ; valeurs d'un tiers = données.
+10. **Lot de validation** : les 9 premières commandes choisies (voir agent Instagram).
+11. **Interface** : `apercu`, `preparer_choix`, `choisir`, `preparer_inscription`, `inscrire_etablissement`,
+    chacune avec `resume` ; `SCHEMA` gagne les nouveaux champs ; rien d'existant ne change de nom ni de forme.
+    README et CLAUDE.md (annexe A ; chemin aussi interdit par le cadre d'agent-dev : verrou à lever pour ce run,
+    sinon c'est à toi de coller le texte).
 
 ## Tests (`test_communication.py`)
 
-- `normaliser` : sorte connue ou refusée, destination obligatoire, captures connues et disponibles.
-- Chiffres : accepté s'il figure dans le profil ; écarté sinon, en chiffres comme en lettres ; une heure inventée
-  est écartée.
-- Planning : `mix` respecté, pas deux fois de suite la même sorte ou la même région, stories seulement les jours
-  sans publication, ancien profil (sans les nouvelles clés) inchangé.
-- Inscription : créneau libre, rien d'écrasé, doublon, champs bornés, aucun contenu de tiers dans les erreurs ;
-  `preparer_inscription` sans aucun effet.
+- Critère hors liste refusé.
+- Chaque règle à la limite et au-delà : 3 critères différents, même thème ou style consécutifs, 4 thèmes ou
+  4 « séjour » sur 9, région au 5e post, accroche, squelette ou appel à l'action au 10e, idée trop proche
+  régénérée puis créneau vide.
+- Choix : 2 idées par créneau, choix contraire refusé, choix d'office à J-2, refus « trop ressemblant ».
+- Chiffres, captures, stories, inscription ; chaque `preparer_...` sans aucun effet.
 
-## Ordre et risques
+## Ordre
 
-Livré en premier : l'agent chef épingle son commit. Le contrôle des chiffres peut écarter plus d'idées : le compte
-rendu en donne le nombre. Un profil sans `mix`, `stories_hebdo` ni `captures` se comporte comme aujourd'hui.
+Livré en premier. Un créneau laissé vide par les règles est signalé, avec la règle en cause. Un profil sans
+`criteres`, `stories_hebdo` ni `captures` se comporte comme aujourd'hui.
