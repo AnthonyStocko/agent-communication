@@ -1,6 +1,6 @@
 # Plan — agent-communication
 
-**Proposé, rien n'est développé** avant ta validation. Listes et seuils exacts : `4-textes-exacts.md` (F, I).
+**Validé le 17 décembre 2026 ; ce dépôt est fait** (étape 1). Listes et seuils exacts : `4-textes-exacts.md` (F, I).
 
 ## Rôle visé
 

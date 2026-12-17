@@ -33,6 +33,12 @@ Exemple, dans l'agent chef :
     communication.preparer_frequence("monguide", 4); communication.regler_frequence("monguide", 4)
     communication.calendrier("monguide"); communication.lecons("monguide"); communication.etat()
 
+    # Profil avec critères de variété (Mon guide) : 9 prochaines publications, deux idées par créneau
+    communication.planifier("monguide", prochaines=9)       # complète les créneaux et les stories, ne remplace rien
+    communication.apercu("monguide")                        # créneaux, idées au choix, état des règles (lecture seule)
+    communication.preparer_choix("monguide", date, heure, id_idee); communication.choisir("monguide", date, heure, id_idee)
+    communication.inscrire_etablissement("monguide", nom, commune, id_brouillon)   # séjour demandé par un établissement
+
     communication.preparer_livrable("monguide", "charte")   # site vitrine : ne lit rien, n'écrit rien
     communication.livrer("monguide", "charte")              # après confirmation : CHARTE.md + DECISIONS.md
     communication.livrer("monguide", "textes")              # textes/<page>.md + DECISIONS.md, selon la charte
@@ -51,6 +57,11 @@ preparer_decision = memoire.preparer_decision
 decider = memoire.decider
 preparer_planning = _calendrier.preparer_planning
 planifier = _calendrier.planifier
+apercu = _calendrier.apercu
+preparer_choix = _calendrier.preparer_choix
+choisir = _calendrier.choisir
+preparer_inscription = _calendrier.preparer_inscription
+inscrire_etablissement = _calendrier.inscrire_etablissement
 preparer_frequence = _calendrier.preparer_frequence
 regler_frequence = _calendrier.regler_frequence
 preparer_livrable = site_vitrine.preparer_livrable
@@ -127,6 +138,7 @@ def etat(produit=None):
     return {"resume": " ".join(lignes) or "Aucun produit.", "produits_etat": produits}
 
 
-__all__ = ["ErreurCommunication", "SCHEMA", "SCHEMA_CONFIGURATION", "calendrier", "configurer", "decider", "etat", "generer", "idee", "idees",
-           "lecons", "livrer", "planifier", "preparer_decision", "preparer_frequence", "preparer_generation",
+__all__ = ["ErreurCommunication", "SCHEMA", "SCHEMA_CONFIGURATION", "apercu", "calendrier", "choisir", "configurer",
+           "decider", "etat", "generer", "idee", "idees", "inscrire_etablissement", "preparer_choix",
+           "preparer_inscription", "lecons", "livrer", "planifier", "preparer_decision", "preparer_frequence", "preparer_generation",
            "preparer_livrable", "preparer_planning", "profils", "regler_frequence", "schema_idee", "texte"]
