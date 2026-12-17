@@ -1322,6 +1322,7 @@ class TestPlanningVarie(BaseVariete):
         plan = communication.calendrier("monguide", "2026-W52")["semaines"][0]["planning"]
         stories = [e for e in plan if e["format"] == "story"]
         self.assertEqual(len(stories), 3)
+        self.assertEqual(communication.apercu("monguide")["stories"], {"semaine": "2026-W52", "voulues": 3, "prevues": 3})
         self.assertTrue(all(e["heure"] == "18:00" for e in stories))
         self.assertEqual(len({e["date"] for e in plan}), len(plan))  # jamais un jour de publication
         self.assertTrue(all(c["idees"] == [] or c["idees"][0]["format"] != "story"
@@ -1338,8 +1339,13 @@ class TestPlanningVarie(BaseVariete):
             d["calendrier"]["monguide"] = {"2026-W52": [{"date": "2026-12-22", "jour": "mardi", "heure": "18:30",
                                                           "id": ancienne["id"], "statut": "draft", "format": "post_image",
                                                           "accroche": ancienne["accroche"]}]}
+        communication.decider(ancienne["id"], "valider")             # validée : elle garde sa place
         plan = self.remplir()
-        self.assertEqual(plan[next(n for n, e in enumerate(plan) if e["date"] == "2026-12-22")]["id"], ancienne["id"])
+        self.assertEqual(next(e for e in plan if e["date"] == "2026-12-22")["id"], ancienne["id"])
+        with stockage.modification() as d:
+            d["idees"][ancienne["id"]]["statut"] = "draft"           # simple brouillon : remplacée par une idée variée
+        plan = self.remplir()
+        self.assertNotEqual(next(e for e in plan if e["date"] == "2026-12-22")["id"], ancienne["id"])
 
     def test_profil_sans_criteres(self):
         with mock.patch.object(profils, "charger", lambda cle: profils.valider(profil_sans_criteres())):

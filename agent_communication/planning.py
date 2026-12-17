@@ -236,6 +236,11 @@ class _Fil:
             fil.append(entree)
         plan.sort(key=lambda e: (e["date"], e["heure"]))
 
+    @staticmethod
+    def _garde(idee):
+        return bool(idee) and (idee["statut"] in ("approved", "published")
+                               or (idee["statut"] == "draft" and variete.a_criteres(idee)))
+
     def remplir(self, entrees):
         """Donne à chaque créneau une idée conforme, puis une seconde au choix. Ce qui est en place ne bouge pas."""
         for rang in (1, 2):
@@ -244,12 +249,18 @@ class _Fil:
                 e.setdefault("choisi", "")
                 if e["choisi"] or e.get("etablissement"):
                     continue
-                e["choix"] = [x for x in e["choix"] if (self.donnees["idees"].get(x) or {}).get("statut")
-                              in ("approved", "draft", "published")]
+                # un brouillon d'avant les critères, jamais validé, cède sa place à une idée variée
+                e["choix"] = [x for x in e["choix"] if self._garde(self.donnees["idees"].get(x))]
                 places = self.places()
                 if rang == 2:   # une seconde idée que les publications voisines ont rendue impossible est rendue
                     e["choix"] = e["choix"][:1] + [x for x in e["choix"][1:]
                                                    if not self.infractions(places, e, self.donnees["idees"][x])]
+                if rang == 1 and e["choix"] and e["id"] != e["choix"][0]:   # l'idée retenue a été retirée
+                    seconde = self.donnees["idees"][e["choix"][0]]
+                    if self.infractions(places, e, seconde):
+                        e["choix"] = []
+                    else:
+                        _decrire(e, seconde)
                 if len(e["choix"]) >= rang:
                     continue
                 conformes = [i for i in self.reserve() if not self.infractions(places, e, i)]
@@ -436,7 +447,11 @@ def apercu(produit, prochaines=PROCHAINES):
     if creneaux:
         resume += ("Règles de variété non respectées : " + ", ".join(non_tenues) + "." if non_tenues
                    else "Toutes les règles de variété sont respectées.")
-    return {"resume": resume, "produit": profil["cle"], "creneaux": creneaux, "regles": regles, "a_retenir": a_retenir}
+    semaine = semaine_suivante()
+    stories = {"semaine": semaine, "voulues": profil.get("stories_hebdo", 0),
+               "prevues": sum(1 for e in fil.calendrier.get(semaine) or [] if _est_story(e))}
+    return {"resume": resume, "produit": profil["cle"], "creneaux": creneaux, "regles": regles, "a_retenir": a_retenir,
+            "stories": stories}
 
 
 def _verifier_choix(donnees, profil, date, heure, id_idee):
