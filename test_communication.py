@@ -6,13 +6,15 @@ import base64
 import datetime
 import json
 import os
+import random
+import re
 import tempfile
 import unittest
 import urllib.parse
 from unittest import mock
 
 import agent_communication as communication
-from agent_communication import config, depot, ecriture, generation, site_vitrine, stockage
+from agent_communication import config, depot, ecriture, generation, site_vitrine, stockage, variete
 from agent_communication import catalogue as profils
 from agent_communication import format_idee as idees
 from agent_communication import planning as calendrier
@@ -61,10 +63,28 @@ def idee_brute(fmt="post_image", **kw):
     return base
 
 
+def profil_sans_criteres():
+    """Mon guide comme avant l'ajout des critères : un profil sans `criteres` garde le fonctionnement simple."""
+    with open(os.path.join(profils.DOSSIER_LIVRES, "monguide.json"), encoding="utf-8") as f:
+        p = json.load(f)
+    for c in ("criteres", "variete", "stories_hebdo", "captures"):
+        p.pop(c)
+    return p
+
+
 class Base(unittest.TestCase):
-    """Dossier de données temporaire, environnement vide, GitHub et modèle simulés."""
+    """Dossier de données temporaire, environnement vide, GitHub et modèle simulés. Profil sans critères."""
+    avec_criteres = False
 
     def setUp(self):
+        if not self.avec_criteres:
+            livres = tempfile.TemporaryDirectory()
+            self.addCleanup(livres.cleanup)
+            with open(os.path.join(livres.name, "monguide.json"), "w", encoding="utf-8") as f:
+                json.dump(profil_sans_criteres(), f)
+            p = mock.patch.object(profils, "DOSSIER_LIVRES", livres.name)
+            p.start()
+            self.addCleanup(p.stop)
         self.dossier = tempfile.TemporaryDirectory()
         self.addCleanup(self.dossier.cleanup)
         self.fichiers = {"README.md": README, "src/App.jsx": APP_JSX,
@@ -907,6 +927,464 @@ class TestSiteLivraison(BaseSite):
         with self.assertRaises(communication.ErreurCommunication):
             self.livrer()
         self.assertEqual(self.site.commits, [])
+
+
+# --- Variété : profil avec critères --------------------------------------------------------------------------------
+
+SYLLABES = ("bra", "cou", "del", "fri", "gal", "hor", "lam", "mir", "nov", "pal", "rud", "sol", "tur", "ver", "zin")
+MOTS = [a + b + c for a in SYLLABES for b in SYLLABES for c in SYLLABES[:4]]
+FORMES = ("{c}", "{q}\n\n{p}", "{p}\n\n{c}", "{c}\n\n{l3}", "{p}\n\n{p}", "{q}\n\n{l3}\n\n{c}", "{p}\n\n{l4}", "{c}\n\n{p}\n\n{q}",
+          "{p}", "{l3}\n\n{p}", "{c}\n\n{c}\n\n{p}", "{q}\n\n{c}", "{l4}\n\n{q}", "{p}\n\n{q}", "{p}\n\n{p}\n\n{c}", "{c}\n\n{l4}\n\n{q}")
+
+
+class Redacteur:
+    """Faux modèle : idées conformes au profil, tirées au hasard (graine fixe), donc de variété quelconque."""
+
+    def __init__(self, profil, graine=1, themes=None):
+        self.p, self.alea, self.themes = profil, random.Random(graine), themes
+        self.consignes = []
+
+    def mots(self, n):
+        return " ".join(self.alea.sample(MOTS, n))
+
+    def idee(self, **kw):
+        a, crit = self.alea, self.p["criteres"]
+        story = kw.get("format") == "story"
+        theme = kw.get("theme") or a.choice([t for t, d in (self.themes or variete.themes_possibles(self.p)).items()
+                                             if story or not d.get("formats")])
+        fmt = kw.get("format") or a.choice(["post_image", "carrousel", "reel", "infographie"])
+        style = kw.get("style_visuel") or a.choice([s for s, d in crit["style_visuel"].items()
+                                                    if fmt in d["formats"] and d.get("exige") != "captures"])
+        blocs = {"c": self.mots(4) + ".", "q": self.mots(6) + " ?", "p": self.mots(16) + ".",
+                 "l3": "\n".join("- " + self.mots(2) for _ in range(3)), "l4": "\n".join("- " + self.mots(2) for _ in range(4))}
+        villes = [v for s in self.p["villes"].values() for v in s]
+        brute = idee_brute(fmt, theme=theme, style_visuel=style, angle=a.choice(list(crit["angle"])),
+                           type_accroche=a.choice(list(crit["type_accroche"])), structure=a.choice(list(crit["structure"])),
+                           accroche=self.mots(6).capitalize(), texte=a.choice(FORMES).format(**blocs),
+                           appel_action=self.mots(5).capitalize(), article="Article", hashtags=["#voyage"],
+                           destination=a.choice(villes)["ville"],
+                           fonctionnalites=["carte"] if crit["theme"].get(theme, {}).get("fonctionnalite") else [])
+        if fmt == "carrousel":
+            brute["slides"] = [{"titre": self.mots(2), "texte": self.mots(3)} for _ in range(3)]
+        if "surimpression" in json.dumps(brute):
+            for plan in brute["plans"]:
+                plan["voix_off"] = ""
+        brute.update(kw)
+        return brute
+
+    def __call__(self, consigne):
+        self.consignes.append(consigne)
+        n = int(re.search(r"exactement (\d+) idée", consigne).group(1))
+        story = "répartir entre les idées : story." in consigne
+        return {"idees": [self.idee(**({"format": "story"} if story else {})) for _ in range(n)]}
+
+
+class BaseVariete(Base):
+    avec_criteres = True
+    JOUR = datetime.date(2026, 12, 18)
+
+    def setUp(self):
+        super().setUp()
+        self.profil = profils.charger("monguide")
+        self.modele = Redacteur(self.profil)
+        communication.configurer(None, rediger=self.modele)
+        self.jour = self.JOUR
+        p = mock.patch.object(calendrier, "aujourdhui", lambda: self.jour)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def ranger(self, **kw):
+        """Range directement une idée conforme dans les données."""
+        i = idees.normaliser(self.modele.idee(**kw), "monguide", {"carte", "planification", "bar_cafe"}, self.profil)
+        with stockage.modification() as d:
+            i["cree_le"] = f"2026-12-01T00:{len(d['idees']) // 60:02d}:{len(d['idees']) % 60:02d}+00:00"
+            d["idees"][i["id"]] = i
+        return i
+
+    def remplir(self, generations=8):
+        for _ in range(generations):
+            communication.generer("monguide", 10)
+            r = communication.planifier("monguide", prochaines=9)
+            if all(len(e["choix"]) == 2 for e in r["planning"]):
+                break
+        return r["planning"]
+
+
+def publication(**kw):
+    """Publication de départ pour les règles ; chaque test n'en change que ce qu'il contrôle."""
+    n = publication.n = getattr(publication, "n", 0) + 1
+    lettres = "".join(chr(97 + int(c)) for c in f"{n:04d}")
+    return {"id": str(n), "theme": f"t{n % 6}", "format": f"f{n % 4}", "angle": f"a{n % 5}", "style_visuel": f"s{n % 7}",
+            "type_accroche": f"h{n % 3}", "region": f"r{n}", "destination": f"v{n}",
+            "accroche": " ".join(f"{m}{lettres}" for m in ("un1", "bleu", "vert", "gris", "noir")),
+            "texte": "\n\n".join(["phrase " + lettres] * (n % 30 + 1)), "appel_action": f"geste{lettres} signe{lettres} mot{lettres}", **kw}
+
+
+class TestReglesVariete(unittest.TestCase):
+    REGLES = json.load(open(os.path.join(profils.DOSSIER_LIVRES, "monguide.json"), encoding="utf-8"))["variete"]
+
+    def setUp(self):
+        publication.n = 0
+
+    def suite(self, n, **par_place):
+        return [publication(**par_place.get(f"p{i}", {})) for i in range(n)]
+
+    def controle(self, suite, i, **kw):
+        return variete.infractions(suite, i, self.REGLES, **kw)
+
+    def test_suite_variee_sans_infraction(self):
+        suite = self.suite(30)
+        self.assertEqual([self.controle(suite, i) for i in range(30)], [[]] * 30)
+
+    def test_consecutifs(self):
+        suite = self.suite(9)
+        suite[4]["angle"] = suite[3]["angle"]                       # 4 critères sur 5 différents : admis
+        self.assertEqual(self.controle(suite, 4), [])
+        suite[4]["type_accroche"] = suite[3]["type_accroche"]       # 3 sur 5
+        self.assertEqual(self.controle(suite, 4), ["consecutifs"])
+        self.assertEqual(self.controle(suite, 3), ["consecutifs"])  # la voisine d'avant est aussi en cause
+        for critere in ("theme", "style_visuel"):                   # jamais identiques à la suite
+            suite = self.suite(9)
+            suite[4][critere] = suite[3][critere]
+            self.assertIn("consecutifs", self.controle(suite, 4))
+
+    def test_fenetre_de_neuf(self):
+        for champ, regle, mini in (("theme", "themes", 5), ("format", "formats", 3), ("style_visuel", "styles", 4)):
+            suite = self.suite(9)
+            for n, p in enumerate(suite):
+                p[champ] = f"x{n % mini}"
+            self.assertNotIn(regle, self.controle(suite, 4))
+            for n, p in enumerate(suite):
+                p[champ] = f"x{n % (mini - 1)}"
+            self.assertIn(regle, self.controle(suite, 4))
+
+    def test_fenetre_incomplete_realisable(self):
+        # 5 publications de 2 thèmes sur 9 places : 4 places libres peuvent encore apporter les thèmes manquants
+        suite = [publication(theme=f"x{n % 2}") for n in range(5)]
+        self.assertNotIn("themes", self.controle(suite, 2))
+        suite = [publication(theme=f"x{n % 2}") for n in range(7)]
+        self.assertIn("themes", self.controle(suite, 2))
+
+    def test_trois_sejours_sur_neuf(self):
+        suite = self.suite(9)
+        for n in (0, 3, 6):
+            suite[n]["theme"] = "sejour"
+        self.assertNotIn("sejours", self.controle(suite, 6))
+        suite[8]["theme"] = "etablissement"                          # compte aussi comme un séjour
+        self.assertIn("sejours", self.controle(suite, 8))
+
+    def test_region_ville_et_reprises(self):
+        for ecart, casse in ((5, True), (6, False)):
+            suite = self.suite(12)
+            suite[10]["region"] = suite[10 - ecart]["region"]
+            self.assertEqual("region" in self.controle(suite, 10), casse)
+        for champ, regle in (("accroche", "accroche"), ("texte", "structure"), ("appel_action", "appel_action")):
+            for ecart, casse in ((10, True), (11, False)):
+                suite = self.suite(13)
+                suite[12][champ] = suite[12 - ecart][champ]
+                self.assertEqual(regle in self.controle(suite, 12), casse, (champ, ecart))
+        suite = self.suite(12)
+        suite[11]["destination"] = suite[0]["destination"]
+        for jours, casse in ((59, True), (60, False)):
+            dates = [datetime.date(2026, 1, 1)] * 11 + [datetime.date(2026, 1, 1) + datetime.timedelta(days=jours)]
+            self.assertEqual("ville" in self.controle(suite, 11, dates=dates), casse)
+
+    def test_trop_proche(self):
+        a, b = publication(), publication()
+        self.assertFalse(variete.trop_proche(a, b, 0.5))
+        self.assertTrue(variete.trop_proche(a, {**b, "destination": a["destination"], "theme": a["theme"]}, 0.5))
+        self.assertTrue(variete.trop_proche(a, {**b, **{c: a[c] for c in variete.CRITERES[:4]}}, 0.5))
+        a, b = publication(accroche="a", texte="rue porte quai pont place"), publication(accroche="la", texte="rue porte mer lac")
+        self.assertFalse(variete.trop_proche(a, b, 0.5))
+        self.assertTrue(variete.trop_proche(a, b, 0.4))              # seuil resserré après 3 refus
+        self.assertEqual([variete.seuil(self.REGLES, n) for n in (2, 3)], [0.5, 0.4])
+
+    def test_textes(self):
+        self.assertEqual(variete.squelette("On y va ?\n\n- un\n- deux\n- trois\n\nÀ bientôt."), "Q-L3-C")
+        self.assertEqual(variete.squelette("x" * 81), "P")
+        self.assertTrue(variete.accroche_reprise("Colmar, le temps d'un week-end", "Colmar : le temps d’un week-end !"))
+        self.assertTrue(variete.accroche_reprise("Votre week-end à Colmar prêt vite", "Votre week-end à Nancy prêt vite"))
+        self.assertFalse(variete.accroche_reprise("Où dormir à Lyon ?", "Le lavoir oublié du village"))
+        self.assertTrue(variete.appel_repris("Téléchargez Mon guide !", "Téléchargez Mon guide"))
+
+    def test_nombres(self):
+        self.assertEqual(variete.nombres("Trois jours, 1 200 m, 2,5 km et dix-sept ponts"), {"3", "1200", "2.5", "17"})
+        self.assertEqual(variete.nombres("1. Poser le sac\n2) Marcher"), set())
+        self.assertEqual(variete.nombres("Une halte, un café"), set())
+
+
+class TestCriteres(BaseVariete):
+    def normaliser(self, **kw):
+        return idees.normaliser(self.modele.idee(**kw), "monguide", {"carte"}, self.profil)
+
+    def refuse(self, raison, **kw):
+        with self.assertRaises(idees.IdeeInvalide) as e:
+            self.normaliser(**kw)
+        self.assertIn(raison, str(e.exception))
+
+    def test_profil_livre(self):
+        self.assertEqual({s: len(v) for s, v in self.profil["villes"].items()},
+                         {"hiver": 16, "printemps": 14, "ete": 15, "automne": 15})
+        for s, liste in self.profil["villes"].items():
+            self.assertEqual(len({v["region"] for v in liste}), 13, s)
+        self.assertEqual(len(self.profil["captures"]), 19)
+        themes = variete.themes_possibles(self.profil)
+        for t in ("anecdote", "conseil_voyage", "jeu", "organisation"):
+            self.assertIn(t, themes)
+        self.assertNotIn("etablissement", themes)                   # réservé à l'inscription
+        self.assertNotIn("fonctionnalite", themes)                  # pas encore de capture
+        self.profil["captures"][0]["disponible"] = True
+        self.assertIn("fonctionnalite", variete.themes_possibles(self.profil))
+
+    def test_idee_conforme(self):
+        i = self.normaliser(theme="anecdote", format="post_image", style_visuel="affiche", destination="colmar",
+                            article="Maison Pfister")
+        self.assertEqual((i["destination"], i["region"], i["article"], i["fonctionnalites"]),
+                         ("Colmar", "Grand Est", "Maison Pfister", []))
+
+    def test_hors_liste(self):
+        post = {"format": "post_image", "style_visuel": "affiche"}
+        for c in ("theme", "angle", "style_visuel", "type_accroche", "structure"):
+            self.refuse(c, **{"theme": "jeu", **post, c: "autre"})
+        self.refuse("theme", theme="etablissement", **post)
+        self.refuse("theme", theme="fonctionnalite", **post)
+        self.refuse("format impossible", theme="sondage", **post)
+        self.refuse("style visuel impossible", theme="jeu", format="post_image", style_visuel="mosaique")
+        self.refuse("destination hors", theme="sejour", destination="Atlantide", **post)
+        self.refuse("destination obligatoire", theme="culture", destination="", **post)
+        self.refuse("destination obligatoire", theme="jeu", destination="", format="carrousel", style_visuel="mosaique")
+        self.refuse("article", theme="anecdote", article="", **post)
+        self.refuse("aucune fonctionnalité", theme="organisation", fonctionnalites=[], **post)
+        self.refuse("non vérifiée", theme="jeu", fonctionnalites=["teleportation"], **post)
+        self.refuse("capture indisponible", theme="jeu", format="capture_mise_en_scene", style_visuel="ecran")
+
+    def test_aucun_chiffre_invente(self):
+        post = {"theme": "jeu", "format": "carrousel", "style_visuel": "fiche"}
+        self.refuse("chiffre", texte="Plus de 400 marches.", **post)
+        self.refuse("chiffre", accroche="Cinq villages à voir", **post)
+        self.refuse("chiffre", hashtags=["#top10"], **post)
+        self.refuse("chiffre", slides=[{"titre": "a", "texte": "douze ponts"}, {"titre": "b", "texte": "c"}], **post)
+        self.normaliser(texte="Trois rythmes au choix.", **post)     # chiffre du profil
+
+    def test_profil_avec_criteres_invalides(self):
+        with open(os.path.join(profils.DOSSIER_LIVRES, "monguide.json"), encoding="utf-8") as f:
+            bon = json.load(f)
+        v, c = bon["variete"], bon["criteres"]
+        for mauvais in ({"variete": None}, {"variete": {**v, "fenetre": 0}}, {"variete": {**v, "seuil_proximite": 2}},
+                        {"variete": {**v, "themes_sejour": ["x"]}}, {"criteres": {**c, "angle": {}}},
+                        {"criteres": {**c, "style_visuel": {"x": {"formats": ["tiktok"]}}}}, {"stories_hebdo": 9},
+                        {"captures": [{"cle": "A B", "ecran": "x"}]},
+                        {"destinations_saison": {"hiver": [{"region": "Bretagne"}]}}):
+            with self.assertRaises(communication.ErreurCommunication):
+                profils.valider({**bon, **mauvais}, "test.json")
+
+
+class TestGenerationVariee(BaseVariete):
+    def test_consigne(self):
+        communication.generer("monguide", 5)
+        c = self.modele.consignes[0]
+        for attendu in ("anecdote :", "conseil_voyage :", "jeu :", "Wikipédia", "ne montrent PAS",
+                        "aucune capture de l'application n'est disponible"):
+            self.assertIn(attendu, c)
+        for absent in ("- fonctionnalite :", "- etablissement :", "- sondage :", "- ecran ("):
+            self.assertNotIn(absent, c)
+
+    def test_idee_trop_proche_regeneree(self):
+        modele = Redacteur(self.profil, 3)
+        double = modele.idee(theme="jeu", format="post_image", style_visuel="affiche")
+        reponses = [[double, dict(double)], [modele.idee(theme="anecdote", format="carrousel")]]
+        consignes = []
+
+        def rediger(consigne):
+            consignes.append(consigne)
+            return {"idees": reponses[len(consignes) - 1]}
+        communication.configurer(None, rediger=rediger)
+        r = communication.generer("monguide", 2)
+        self.assertEqual([i["theme"] for i in r["idees"]], ["jeu", "anecdote"])
+        self.assertIn("exactement 1 idée", consignes[1])
+        self.assertIn("variété : idée assez différente", consignes[1])
+        self.assertEqual(sum(r["ecartees"].values()), 1)
+
+    def test_deux_nouvelles_demandes_au_plus(self):
+        double = self.modele.idee(theme="jeu", format="post_image", style_visuel="affiche")
+        consignes = []
+
+        def rediger(consigne):
+            consignes.append(consigne)
+            return {"idees": [double]}
+        communication.configurer(None, rediger=rediger)
+        self.assertEqual(len(communication.generer("monguide", 3)["idees"]), 1)
+        self.assertEqual(len(consignes), 3)
+
+    def test_panne_a_la_seconde_demande_garde_les_premieres(self):
+        appels = []
+
+        def rediger(consigne):
+            appels.append(1)
+            if len(appels) > 1:
+                raise RuntimeError("panne")
+            return {"idees": [self.modele.idee(theme="jeu")]}
+        communication.configurer(None, rediger=rediger)
+        self.assertEqual(len(communication.generer("monguide", 2)["idees"]), 1)
+
+
+class TestPlanningVarie(BaseVariete):
+    def test_neuf_creneaux_deux_idees_et_regles(self):
+        plan = self.remplir()
+        self.assertEqual(len(plan), 9)
+        self.assertTrue(all(len(e["choix"]) == 2 and e["id"] == e["choix"][0] for e in plan))
+        ids = [x for e in plan for x in e["choix"]]
+        self.assertEqual(len(set(ids)), 18)
+        a = communication.apercu("monguide")
+        self.assertTrue(all(r["respectee"] for r in a["regles"]), a["resume"])
+        themes = [c["idees"][0]["theme"] for c in a["creneaux"]]
+        self.assertGreaterEqual(len(set(themes)), 5)
+        self.assertLessEqual(themes.count("sejour"), 3)
+
+    def test_six_semaines_toujours_variees(self):
+        for _ in range(6):
+            self.remplir()
+            self.jour += datetime.timedelta(days=7)
+        d = stockage.lire()
+        fil = calendrier._Fil(d, self.profil)
+        places = [e for e in fil.places() if e["id"]]
+        self.assertGreaterEqual(len(places), 18)
+        etat = variete.bilan(fil.suite(places), fil.regles, [calendrier._date(e) for e in places])
+        self.assertEqual([r["regle"] for r in etat if not r["respectee"]], [])
+
+    def test_modele_qui_ne_propose_que_des_sejours(self):
+        self.modele.themes = {"sejour": self.profil["criteres"]["theme"]["sejour"]}
+        communication.generer("monguide", 10)
+        r = communication.planifier("monguide", prochaines=9)
+        self.assertLessEqual(sum(1 for e in r["planning"] if e["id"]), 3)
+        self.assertIn("Sans idée conforme", r["resume"])             # signalé, jamais comblé de force
+
+    def test_preparer_sans_effet(self):
+        communication.generer("monguide", 10)
+        avant = self.fichier_donnees()
+        r = communication.preparer_planning("monguide", prochaines=9)
+        self.assertEqual(len(r["planning"]), 9)
+        communication.apercu("monguide")
+        self.assertEqual(self.fichier_donnees(), avant)
+
+    def test_choix(self):
+        plan = self.remplir()
+        e = plan[2]
+        seconde = e["choix"][1]
+        avant = self.fichier_donnees()
+        self.assertIn("Rien n'est publié", communication.preparer_choix("monguide", e["date"], e["heure"], seconde)["resume"])
+        self.assertEqual(self.fichier_donnees(), avant)
+        communication.choisir("monguide", e["date"], e["heure"], seconde)
+        c = communication.apercu("monguide")["creneaux"][2]
+        self.assertEqual((c["id"], c["choisi"], len(c["idees"])), (seconde, "utilisatrice", 1))
+        self.assertEqual(communication.idee(e["choix"][0])["idee"]["statut"], "draft")   # en réserve, pas refusée
+        communication.planifier("monguide", prochaines=9)            # un choix fait ne bouge plus
+        self.assertEqual(communication.apercu("monguide")["creneaux"][2]["id"], seconde)
+        with self.assertRaises(communication.ErreurCommunication):
+            communication.choisir("monguide", e["date"], e["heure"], e["choix"][0])
+        with self.assertRaises(communication.ErreurCommunication):
+            communication.choisir("monguide", "2031-01-01", "10:00", seconde)
+
+    def test_choix_contraire_aux_regles(self):
+        plan = self.remplir()
+        e, voisine = plan[2], plan[1]
+        with stockage.modification() as d:
+            d["idees"][e["choix"][1]]["theme"] = d["idees"][voisine["id"]]["theme"]
+        with self.assertRaises(communication.ErreurCommunication) as err:
+            communication.choisir("monguide", e["date"], e["heure"], e["choix"][1])
+        self.assertIn("à la suite", str(err.exception))
+
+    def test_choix_d_office(self):
+        plan = self.remplir()
+        self.jour = datetime.date.fromisoformat(plan[0]["date"]) - datetime.timedelta(days=2)
+        a = communication.apercu("monguide")["a_retenir"]
+        self.assertEqual(a[0], {"date": plan[0]["date"], "heure": plan[0]["heure"], "id": plan[0]["id"]})
+        self.assertIn("choix d'office", communication.choisir("monguide", **{"date": a[0]["date"], "heure": a[0]["heure"],
+                                                                         "id_idee": a[0]["id"]}, office=True)["resume"])
+        with self.assertRaises(communication.ErreurCommunication):
+            communication.choisir("monguide", a[0]["date"], a[0]["heure"], a[0]["id"], office=True)
+
+    def test_refus_libere_le_creneau(self):
+        e = self.remplir()[3]
+        communication.decider(e["id"], "refuser", motif="trop ressemblant")
+        c = communication.apercu("monguide")["creneaux"][3]
+        self.assertNotEqual(c["id"], e["id"])
+        self.assertIn(c["id"], ("", e["choix"][1]))
+        # une idée semblable à l'idée refusée n'est plus gardée
+        refusee = communication.idee(e["id"])["idee"]
+        fil = calendrier.Recentes(stockage.lire(), self.profil)
+        self.assertIn("proximite", fil.infractions({**refusee, "id": "autre"}, []))
+
+    def test_stories(self):
+        communication.generer("monguide", 10)
+        communication.generer("monguide", 6, formats=["story"])
+        communication.planifier("monguide", prochaines=9)
+        plan = communication.calendrier("monguide", "2026-W52")["semaines"][0]["planning"]
+        stories = [e for e in plan if e["format"] == "story"]
+        self.assertEqual(len(stories), 3)
+        self.assertTrue(all(e["heure"] == "18:00" for e in stories))
+        self.assertEqual(len({e["date"] for e in plan}), len(plan))  # jamais un jour de publication
+        self.assertTrue(all(c["idees"] == [] or c["idees"][0]["format"] != "story"
+                            for c in communication.apercu("monguide")["creneaux"]))
+        communication.planifier("monguide", prochaines=9)            # pas de seconde série la même semaine
+        plan = communication.calendrier("monguide", "2026-W52")["semaines"][0]["planning"]
+        self.assertEqual(len([e for e in plan if e["format"] == "story"]), 3)
+
+    def test_ancien_planning_sans_criteres_repris(self):
+        ancienne = self.ranger(format="post_image")
+        with stockage.modification() as d:
+            for c in variete.CRITERES[0], "angle", "style_visuel", "type_accroche", "structure", "region", "article":
+                d["idees"][ancienne["id"]].pop(c)
+            d["calendrier"]["monguide"] = {"2026-W52": [{"date": "2026-12-22", "jour": "mardi", "heure": "18:30",
+                                                          "id": ancienne["id"], "statut": "draft", "format": "post_image",
+                                                          "accroche": ancienne["accroche"]}]}
+        plan = self.remplir()
+        self.assertEqual(plan[next(n for n, e in enumerate(plan) if e["date"] == "2026-12-22")]["id"], ancienne["id"])
+
+    def test_profil_sans_criteres(self):
+        with mock.patch.object(profils, "charger", lambda cle: profils.valider(profil_sans_criteres())):
+            for appel in (lambda: communication.apercu("monguide"), lambda: communication.planifier("monguide", prochaines=9),
+                          lambda: communication.choisir("monguide", "2026-12-22", "18:30", "x")):
+                with self.assertRaises(communication.ErreurCommunication):
+                    appel()
+
+
+class TestEtablissement(BaseVariete):
+    BROUILLON = "00000000-0000-4000-8000-0000000000e1"
+
+    def test_inscription(self):
+        prep = communication.preparer_inscription("monguide", "La Maison George", "Flavigny-sur-Ozerain", self.BROUILLON)
+        self.assertFalse(os.path.exists(stockage.chemin()))
+        r = communication.inscrire_etablissement("monguide", "La Maison George", "Flavigny-sur-Ozerain", self.BROUILLON)
+        self.assertEqual((r["date"], r["heure"]), (prep["date"], prep["heure"]))
+        self.assertNotIn("George", prep["resume"] + r["resume"])      # valeur d'un tiers jamais recopiée
+        i = communication.idee(r["id"])["idee"]
+        self.assertEqual((i["theme"], i["statut"], i["etablissement"]["brouillon"]), ("etablissement", "draft", self.BROUILLON))
+        for nom, brouillon in (("Autre", self.BROUILLON), ("la maison george", self.BROUILLON[:-1] + "2")):
+            with self.assertRaises(communication.ErreurCommunication):
+                communication.inscrire_etablissement("monguide", nom, "Flavigny-sur-Ozerain", brouillon)
+
+    def test_rien_n_est_remplace(self):
+        plan = self.remplir()
+        r = communication.inscrire_etablissement("monguide", "Gîte des Vignes", "Oingt", self.BROUILLON)
+        self.assertNotIn((r["date"], r["heure"]), {(e["date"], e["heure"]) for e in plan})
+        self.assertIn("aucun créneau conforme dans les 14 jours", r["resume"])
+        fil = calendrier._Fil(stockage.lire(), self.profil)
+        places = fil.places()
+        e = next(e for e in places if e["date"] == r["date"])
+        self.assertEqual(fil.infractions(places, e, fil.idee(e)), [])
+
+    def test_valeurs_refusees(self):
+        for nom, commune, brouillon in (("", "Oingt", self.BROUILLON), ("x" * 121, "Oingt", self.BROUILLON),
+                                        ("Gîte", "", self.BROUILLON), ("Gîte", "Oingt", "../../etc")):
+            with self.assertRaises(communication.ErreurCommunication):
+                communication.preparer_inscription("monguide", nom, commune, brouillon)
+
+    def test_jamais_transmis_au_modele(self):
+        r = communication.inscrire_etablissement("monguide", "Zzyzx Palace", "Oingt", self.BROUILLON)
+        communication.decider(r["id"], "editer", texte="Zzyzx Palace, autre texte.")
+        communication.generer("monguide", 3)
+        self.assertNotIn("Zzyzx", "".join(self.modele.consignes))
 
 
 if __name__ == "__main__":

@@ -30,58 +30,356 @@
     "fichiers": [
       {"chemin": "src/App.jsx", "mode": "lignes", "motif": "path=", "max_caracteres": 3000},
       {"chemin": "src/components/planning/categories.js", "mode": "texte", "max_caracteres": 1500},
-      {"chemin": "src/i18n/locales/fr.json", "mode": "json",
-       "cles": ["app.name", "nav", "categories", "map.groups", "paces", "tripForm.steps", "home.createCta",
-                "generation.title", "export.button", "tricount.add", "aiReview.consent.title", "replan.title",
-                "sharing.shareButton"],
-       "max_caracteres": 4000}
+      {
+        "chemin": "src/i18n/locales/fr.json",
+        "mode": "json",
+        "cles": [
+          "app.name",
+          "nav",
+          "categories",
+          "map.groups",
+          "paces",
+          "tripForm.steps",
+          "home.createCta",
+          "generation.title",
+          "export.button",
+          "tricount.add",
+          "aiReview.consent.title",
+          "replan.title",
+          "sharing.shareButton"
+        ],
+        "max_caracteres": 4000
+      }
     ],
     "commits_max": 30,
     "releases_max": 5,
     "jours_premiere_lecture": 30
   },
   "fonctionnalites": [
-    {"cle": "planification", "libelle": "Planification de séjour",
-     "description": "un formulaire en quelques étapes (destination, dates, hébergement, déplacements, profil) puis un programme jour par jour",
-     "preuves": [{"fichier": "src/App.jsx", "motif": "path=\"create\""}, {"fichier": "src/i18n/locales/fr.json", "motif": "\"tripForm\""}]},
-    {"cle": "sejours_generes", "libelle": "Séjours générés",
-     "description": "Mon guide prépare automatiquement le séjour, avec les lieux, les horaires et le temps libre",
-     "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"generation\""}]},
-    {"cle": "carte", "libelle": "Carte interactive",
-     "description": "les étapes de chaque jour sur une carte, avec une légende par groupe (Culture, Gastronomie, Nature, Petit patrimoine)",
-     "preuves": [{"fichier": "src/App.jsx", "motif": "path=\"map\""}, {"fichier": "src/i18n/locales/fr.json", "motif": "\"groups\""}]},
-    {"cle": "bar_cafe", "libelle": "Catégorie Bar et café",
-     "description": "une pause café ou un verre en terrasse, ajoutable au programme",
-     "preuves": [{"fichier": "src/components/planning/categories.js", "motif": "bar_cafe"}]},
-    {"cle": "categories", "libelle": "Catégories de lieux",
-     "description": "musées, monuments, restaurants, marchés, producteurs, parcs, espaces naturels, points de vue, petit patrimoine",
-     "preuves": [{"fichier": "src/components/planning/categories.js", "motif": "small_heritage"}]},
-    {"cle": "rythmes", "libelle": "Rythme du séjour",
-     "description": "trois rythmes au choix pour des journées plus ou moins remplies",
-     "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"paces\""}]},
-    {"cle": "favoris", "libelle": "Favoris",
-     "description": "les lieux mis de côté",
-     "preuves": [{"fichier": "src/App.jsx", "motif": "path=\"favorites\""}]},
-    {"cle": "partage", "libelle": "Séjour partagé",
-     "description": "inviter des participants sur un même séjour",
-     "preuves": [{"fichier": "src/App.jsx", "motif": "participants"}, {"fichier": "src/i18n/locales/fr.json", "motif": "\"sharing\""}]},
-    {"cle": "export_pdf", "libelle": "Export PDF",
-     "description": "le planning jour par jour en PDF",
-     "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"export\""}]},
-    {"cle": "tricount", "libelle": "Lien Tricount",
-     "description": "le groupe de dépenses du séjour à portée de main",
-     "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"tricount\""}]},
-    {"cle": "relecture_ia", "libelle": "Relecture par l'assistant IA",
-     "description": "un assistant relit le planning et propose des ajustements, vérifiés par Mon guide",
-     "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"aiReview\""}]},
-    {"cle": "reajustement", "libelle": "Planning réajusté",
-     "description": "le planning se réajuste en cours de séjour (retard, météo)",
-     "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"replan\""}]}
+    {
+      "cle": "planification",
+      "libelle": "Planification de séjour",
+      "description": "un formulaire en quelques étapes (destination, dates, hébergement, déplacements, profil) puis un programme jour par jour",
+      "preuves": [
+        {"fichier": "src/App.jsx", "motif": "path=\"create\""},
+        {"fichier": "src/i18n/locales/fr.json", "motif": "\"tripForm\""}
+      ]
+    },
+    {
+      "cle": "sejours_generes",
+      "libelle": "Séjours générés",
+      "description": "Mon guide prépare automatiquement le séjour, avec les lieux, les horaires et le temps libre",
+      "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"generation\""}]
+    },
+    {
+      "cle": "carte",
+      "libelle": "Carte interactive",
+      "description": "les étapes de chaque jour sur une carte, avec une légende par groupe (Culture, Gastronomie, Nature, Petit patrimoine)",
+      "preuves": [
+        {"fichier": "src/App.jsx", "motif": "path=\"map\""},
+        {"fichier": "src/i18n/locales/fr.json", "motif": "\"groups\""}
+      ]
+    },
+    {
+      "cle": "bar_cafe",
+      "libelle": "Catégorie Bar et café",
+      "description": "une pause café ou un verre en terrasse, ajoutable au programme",
+      "preuves": [{"fichier": "src/components/planning/categories.js", "motif": "bar_cafe"}]
+    },
+    {
+      "cle": "categories",
+      "libelle": "Catégories de lieux",
+      "description": "musées, monuments, restaurants, marchés, producteurs, parcs, espaces naturels, points de vue, petit patrimoine",
+      "preuves": [{"fichier": "src/components/planning/categories.js", "motif": "small_heritage"}]
+    },
+    {
+      "cle": "rythmes",
+      "libelle": "Rythme du séjour",
+      "description": "trois rythmes au choix pour des journées plus ou moins remplies",
+      "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"paces\""}]
+    },
+    {
+      "cle": "favoris",
+      "libelle": "Favoris",
+      "description": "les lieux mis de côté",
+      "preuves": [{"fichier": "src/App.jsx", "motif": "path=\"favorites\""}]
+    },
+    {
+      "cle": "partage",
+      "libelle": "Séjour partagé",
+      "description": "inviter des participants sur un même séjour",
+      "preuves": [
+        {"fichier": "src/App.jsx", "motif": "participants"},
+        {"fichier": "src/i18n/locales/fr.json", "motif": "\"sharing\""}
+      ]
+    },
+    {
+      "cle": "export_pdf",
+      "libelle": "Export PDF",
+      "description": "le planning jour par jour en PDF",
+      "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"export\""}]
+    },
+    {
+      "cle": "tricount",
+      "libelle": "Lien Tricount",
+      "description": "le groupe de dépenses du séjour à portée de main",
+      "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"tricount\""}]
+    },
+    {
+      "cle": "relecture_ia",
+      "libelle": "Relecture par l'assistant IA",
+      "description": "un assistant relit le planning et propose des ajustements, vérifiés par Mon guide",
+      "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"aiReview\""}]
+    },
+    {
+      "cle": "reajustement",
+      "libelle": "Planning réajusté",
+      "description": "le planning se réajuste en cours de séjour (retard, météo)",
+      "preuves": [{"fichier": "src/i18n/locales/fr.json", "motif": "\"replan\""}]
+    }
   ],
   "destinations_saison": {
-    "hiver": ["Strasbourg", "Colmar", "Lyon", "Annecy", "Chamonix", "Menton"],
-    "printemps": ["Giverny", "Avignon", "Bordeaux", "Amboise et les châteaux de la Loire", "Aix-en-Provence", "Nantes"],
-    "ete": ["Saint-Malo", "Biarritz", "Arles", "Étretat", "Les gorges du Verdon", "La Rochelle"],
-    "automne": ["Beaune", "Reims", "Sarlat-la-Canéda", "Carcassonne", "Albi", "Nancy"]
-  }
+    "hiver": [
+      {"ville": "Annecy", "region": "Auvergne-Rhône-Alpes"},
+      {"ville": "Chamonix", "region": "Auvergne-Rhône-Alpes"},
+      {"ville": "Lyon", "region": "Auvergne-Rhône-Alpes"},
+      {"ville": "Besançon", "region": "Bourgogne-Franche-Comté"},
+      {"ville": "Quimper", "region": "Bretagne"},
+      {"ville": "Tours", "region": "Centre-Val de Loire"},
+      {"ville": "Ajaccio", "region": "Corse"},
+      {"ville": "Strasbourg", "region": "Grand Est"},
+      {"ville": "Colmar", "region": "Grand Est"},
+      {"ville": "Lille", "region": "Hauts-de-France"},
+      {"ville": "Fontainebleau", "region": "Île-de-France"},
+      {"ville": "Rouen", "region": "Normandie"},
+      {"ville": "Pau", "region": "Nouvelle-Aquitaine"},
+      {"ville": "Toulouse", "region": "Occitanie"},
+      {"ville": "Angers", "region": "Pays de la Loire"},
+      {"ville": "Menton", "region": "Provence-Alpes-Côte d'Azur"}
+    ],
+    "printemps": [
+      {"ville": "Le Puy-en-Velay", "region": "Auvergne-Rhône-Alpes"},
+      {"ville": "Dijon", "region": "Bourgogne-Franche-Comté"},
+      {"ville": "Vannes", "region": "Bretagne"},
+      {"ville": "Amboise et les châteaux de la Loire", "region": "Centre-Val de Loire"},
+      {"ville": "Bonifacio", "region": "Corse"},
+      {"ville": "Metz", "region": "Grand Est"},
+      {"ville": "Amiens", "region": "Hauts-de-France"},
+      {"ville": "Provins", "region": "Île-de-France"},
+      {"ville": "Giverny", "region": "Normandie"},
+      {"ville": "Bordeaux", "region": "Nouvelle-Aquitaine"},
+      {"ville": "Montpellier", "region": "Occitanie"},
+      {"ville": "Nantes", "region": "Pays de la Loire"},
+      {"ville": "Avignon", "region": "Provence-Alpes-Côte d'Azur"},
+      {"ville": "Aix-en-Provence", "region": "Provence-Alpes-Côte d'Azur"}
+    ],
+    "ete": [
+      {"ville": "Vallon-Pont-d'Arc", "region": "Auvergne-Rhône-Alpes"},
+      {"ville": "Arbois", "region": "Bourgogne-Franche-Comté"},
+      {"ville": "Saint-Malo", "region": "Bretagne"},
+      {"ville": "Bourges", "region": "Centre-Val de Loire"},
+      {"ville": "Calvi", "region": "Corse"},
+      {"ville": "Gérardmer", "region": "Grand Est"},
+      {"ville": "Saint-Valery-sur-Somme", "region": "Hauts-de-France"},
+      {"ville": "Auvers-sur-Oise", "region": "Île-de-France"},
+      {"ville": "Étretat", "region": "Normandie"},
+      {"ville": "Biarritz", "region": "Nouvelle-Aquitaine"},
+      {"ville": "La Rochelle", "region": "Nouvelle-Aquitaine"},
+      {"ville": "Collioure", "region": "Occitanie"},
+      {"ville": "Les Sables-d'Olonne", "region": "Pays de la Loire"},
+      {"ville": "Arles", "region": "Provence-Alpes-Côte d'Azur"},
+      {"ville": "Les gorges du Verdon", "region": "Provence-Alpes-Côte d'Azur"}
+    ],
+    "automne": [
+      {"ville": "Clermont-Ferrand", "region": "Auvergne-Rhône-Alpes"},
+      {"ville": "Beaune", "region": "Bourgogne-Franche-Comté"},
+      {"ville": "Dinan", "region": "Bretagne"},
+      {"ville": "Blois", "region": "Centre-Val de Loire"},
+      {"ville": "Corte", "region": "Corse"},
+      {"ville": "Reims", "region": "Grand Est"},
+      {"ville": "Nancy", "region": "Grand Est"},
+      {"ville": "Arras", "region": "Hauts-de-France"},
+      {"ville": "Saint-Germain-en-Laye", "region": "Île-de-France"},
+      {"ville": "Honfleur", "region": "Normandie"},
+      {"ville": "Sarlat-la-Canéda", "region": "Nouvelle-Aquitaine"},
+      {"ville": "Carcassonne", "region": "Occitanie"},
+      {"ville": "Albi", "region": "Occitanie"},
+      {"ville": "Saumur", "region": "Pays de la Loire"},
+      {"ville": "Sisteron", "region": "Provence-Alpes-Côte d'Azur"}
+    ]
+  },
+  "criteres": {
+    "theme": {
+      "sejour": {
+        "libelle": "Séjour",
+        "description": "un séjour complet sur une destination",
+        "source": "moteur",
+        "destination": true
+      },
+      "lieu_meconnu": {
+        "libelle": "Lieu à découvrir",
+        "description": "un lieu à découvrir : petit patrimoine, point de vue, producteur ou espace naturel",
+        "source": "moteur",
+        "destination": true
+      },
+      "bar_cafe": {
+        "libelle": "Bar et café",
+        "description": "un lieu de la catégorie « Bar et café »",
+        "source": "moteur",
+        "destination": true
+      },
+      "table_marche": {
+        "libelle": "Table ou marché",
+        "description": "un restaurant ou un marché",
+        "source": "moteur",
+        "destination": true
+      },
+      "culture": {
+        "libelle": "Musée ou monument",
+        "description": "un musée ou un monument",
+        "source": "moteur",
+        "destination": true
+      },
+      "anecdote": {
+        "libelle": "Le saviez-vous",
+        "description": "un fait peu connu sur un village, un monument ou une tradition, tiré d'un article de Wikipédia cité en source",
+        "source": "wikipedia",
+        "destination": true,
+        "article": true
+      },
+      "conseil_voyage": {
+        "libelle": "Conseil de voyage",
+        "description": "un conseil concret pour voyager, sans parler de l'application : valise, voyage sans voiture, jours de pluie, voyage en famille",
+        "source": "general"
+      },
+      "jeu": {
+        "libelle": "Jeu",
+        "description": "une devinette, un vrai ou faux, un choix entre deux envies, pour faire réagir",
+        "source": "general"
+      },
+      "fonctionnalite": {
+        "libelle": "L'application",
+        "description": "une fonctionnalité vérifiée de l'application, montrée à l'écran",
+        "source": "profil",
+        "fonctionnalite": true,
+        "captures": true
+      },
+      "organisation": {
+        "libelle": "Organiser son séjour",
+        "description": "un conseil pour organiser un séjour (rythme, trajets, temps libre, réajustement), appuyé sur une fonctionnalité vérifiée",
+        "source": "profil",
+        "fonctionnalite": true
+      },
+      "coulisses": {
+        "libelle": "Coulisses",
+        "description": "une nouveauté de l'application, une fois ajoutée au profil",
+        "source": "profil",
+        "fonctionnalite": true
+      },
+      "etablissement": {
+        "libelle": "Étape demandée",
+        "description": "un séjour demandé par un établissement",
+        "source": "moteur",
+        "destination": true,
+        "reserve": true
+      },
+      "sondage": {"libelle": "Sondage", "description": "une question à deux réponses", "source": "general", "formats": ["story"]}
+    },
+    "angle": {
+      "inspiration": "donner envie",
+      "pratique": "un conseil concret",
+      "itineraire": "le parcours pas à pas",
+      "decouverte": "un lieu et ce qu'on en sait",
+      "question": "faire réagir",
+      "comparaison": "deux options, ou avant et après",
+      "saison": "le moment de l'année",
+      "demonstration": "l'application en action"
+    },
+    "type_accroche": {
+      "question": "une question",
+      "scene": "une image concrète",
+      "contre_pied": "une idée reçue prise à l'envers",
+      "conseil": "une phrase à l'impératif",
+      "defi": "un défi lancé au lecteur",
+      "devinette": "« où est-ce ? »",
+      "lieu_nomme": "commence par le nom du lieu",
+      "libelle_appli": "cite un libellé exact de l'interface"
+    },
+    "structure": {
+      "recit": "un court récit",
+      "liste": "une liste",
+      "pas_a_pas": "des étapes dans l'ordre",
+      "question_reponse": "une question puis sa réponse",
+      "comparaison": "deux options face à face",
+      "fiche_pratique": "des informations pratiques",
+      "journee_type": "une journée du matin au soir"
+    },
+    "style_visuel": {
+      "photo_pleine": {"description": "photo bord à bord, titre en bas", "formats": ["post_image", "carrousel", "reel", "story"]},
+      "affiche": {"description": "très grand titre, médaillon photo", "formats": ["post_image", "carrousel", "infographie"]},
+      "carte_postale": {"description": "photo de paysage encadrée, légende courte", "formats": ["post_image", "carrousel"]},
+      "mosaique": {"description": "quatre photos de lieux en grille", "formats": ["carrousel"], "exige": "destination"},
+      "ecran": {
+        "description": "capture de l'application dans un téléphone",
+        "formats": ["carrousel", "reel", "capture_mise_en_scene", "avant_apres", "mini_tuto", "story"],
+        "exige": "captures"
+      },
+      "parcours": {
+        "description": "carte du parcours en plein cadre",
+        "formats": ["carrousel", "reel", "infographie"],
+        "exige": "destination"
+      },
+      "fiche": {
+        "description": "texte seul sur fond sombre, pictogramme",
+        "formats": ["post_image", "carrousel", "infographie", "story"]
+      }
+    }
+  },
+  "variete": {
+    "consecutifs_differents": 4,
+    "consecutifs_obligatoires": ["theme", "style_visuel"],
+    "fenetre": 9,
+    "min_themes": 5,
+    "min_formats": 3,
+    "min_styles": 4,
+    "max_sejour": 3,
+    "themes_sejour": ["sejour", "etablissement"],
+    "ecart_region": 5,
+    "ecart_ville_jours": 60,
+    "sans_reprise": 10,
+    "proximite": 30,
+    "seuil_proximite": 0.5,
+    "seuil_resserre": 0.4,
+    "refus_pour_resserrer": 3
+  },
+  "stories_hebdo": 3,
+  "captures": [
+    {"cle": "accueil", "ecran": "accueil, liste des séjours (2 à 3 séjours de démonstration)", "disponible": false},
+    {
+      "cle": "planif_destination",
+      "ecran": "formulaire de planification, étape destination remplie",
+      "disponible": false
+    },
+    {"cle": "planif_dates", "ecran": "étape dates, calendrier ouvert", "disponible": false},
+    {"cle": "planif_hebergement", "ecran": "étape hébergement remplie", "disponible": false},
+    {"cle": "planif_deplacements", "ecran": "étape déplacements", "disponible": false},
+    {"cle": "planif_profil", "ecran": "étape profil, les trois rythmes visibles", "disponible": false},
+    {"cle": "programme_jour", "ecran": "programme d'un jour : lieux, horaires, temps libre", "disponible": false},
+    {"cle": "etape_detail", "ecran": "fiche d'une étape : horaires et temps de trajet", "disponible": false},
+    {"cle": "carte", "ecran": "carte d'un jour, légende par groupe visible", "disponible": false},
+    {"cle": "categories", "ecran": "choix des catégories de lieux", "disponible": false},
+    {"cle": "bar_cafe", "ecran": "ajout d'un lieu « Bar et café » au programme", "disponible": false},
+    {"cle": "petit_patrimoine", "ecran": "lieu « Petit patrimoine » dans le programme", "disponible": false},
+    {"cle": "favoris", "ecran": "liste des favoris (3 lieux ou plus)", "disponible": false},
+    {"cle": "partage", "ecran": "invitation de participants (adresse fictive)", "disponible": false},
+    {"cle": "export_pdf", "ecran": "première page du PDF exporté", "disponible": false},
+    {"cle": "tricount", "ecran": "lien Tricount dans le séjour", "disponible": false},
+    {"cle": "relecture_ia", "ecran": "propositions de l'assistant IA", "disponible": false},
+    {
+      "cle": "reajustement_avant",
+      "ecran": "planning d'un jour avant un retard ou un changement de météo",
+      "disponible": false
+    },
+    {"cle": "reajustement_apres", "ecran": "même jour, planning réajusté", "disponible": false}
+  ]
 }

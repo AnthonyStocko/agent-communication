@@ -1,6 +1,7 @@
 # Annexe — textes exacts, captures, villes, critères, gabarits et règles
 
-`[date]` = date de ta validation du plan.
+`[date]` = date de ta validation du plan : 17 décembre 2026, avec trois thèmes ajoutés (`anecdote`, `conseil_voyage`,
+`jeu`) et Wikipédia admise comme source citée. Listes à jour : `agent_communication/produits/monguide.json`.
 
 ## A. CLAUDE.md d'agent-communication
 

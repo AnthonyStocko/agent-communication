@@ -2,6 +2,20 @@
 
 Choix pris seul par l'agent développeur, avec leur raison. Les plus récents en haut.
 
+## 2026-12-17 · plan « commandes » validé par l'utilisatrice, étape 1 (ce dépôt)
+
+- **Décision** (utilisatrice) : le plan de `docs/plan-commandes/` est validé. S'y ajoutent trois thèmes : `anecdote`
+  (« Le saviez-vous », article de Wikipédia cité en source), `conseil_voyage` (sans parler de l'application) et `jeu`.
+  **Raison** : les publications proposées n'étaient que des séjours que Mon guide pourrait générer.
+- **Décision** : une fonctionnalité n'est obligatoire que pour les thèmes qui parlent de l'application.
+  **Raison** : sinon toute publication redeviendrait une publicité.
+- **Décision** : `planifier(produit, prochaines=9)` complète les 9 prochains créneaux ; sans `prochaines`, rien ne change.
+  **Raison** : l'agent chef en service continue de fonctionner jusqu'à sa propre mise à jour.
+- **Décision** : la proximité de deux textes se mesure sur leur taille moyenne, pas sur le plus court.
+  **Raison** : un texte court partage vite la moitié de ses mots avec un long, sans lui ressembler.
+- **Décision** : les 19 captures sont déclarées `"disponible": false`.
+  **Raison** : elles ne sont pas fournies ; le thème « fonctionnalité » attend la première.
+
 ## 2026-12-15 · agent développeur (plan de la demande 58aca162, en attente de validation)
 
 - **Décision** : le plan est déposé dans `docs/plan-commandes/`, un fichier par dépôt.

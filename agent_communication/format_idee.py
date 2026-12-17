@@ -7,6 +7,8 @@ import datetime
 import re
 import uuid
 
+from agent_communication import variete
+
 OBJECTIFS = ("notoriete", "telechargement", "engagement")
 STATUTS = ("draft", "approved", "rejected", "published")
 FORMATS_POST = ("post_image", "carrousel")
@@ -39,6 +41,11 @@ SCHEMA = {
                "prompt_image": "prompt prêt à coller dans un générateur d'images (type image_generee)",
                "captures": [{"ecran": "quel écran", "etat": "dans quel état", "recadrage": "quel recadrage"}]},
     "creneau": {"jour": "|".join(JOURS), "heure": "HH:MM", "raison": "pourquoi ce créneau"},
+    "theme": "thème, parmi ceux du profil (profil avec critères)", "angle": "angle, parmi ceux du profil",
+    "style_visuel": "gabarit visuel, parmi ceux du profil", "type_accroche": "type d'accroche, parmi ceux du profil",
+    "structure": "plan du texte, parmi ceux du profil", "region": "région de la destination, donnée par le profil",
+    "article": "titre de l'article de Wikipédia qui sert de source, ou chaîne vide",
+    "etablissement": {"nom": "établissement qui a demandé le séjour", "commune": "", "brouillon": ""},
     "statut": "|".join(STATUTS),
     "motif_refus": "motif court, obligatoire en cas de refus",
     "cree_le": "date ISO", "modifie_le": "date ISO",
@@ -122,9 +129,51 @@ def _visuel(v, fmt):
     return visuel
 
 
-def normaliser(brute, produit, fonctionnalites_verifiees):
+def _cles_captures(visuel, disponibles):
+    """Avec des critères, « ecran » d'une capture est une clé de capture disponible du profil."""
+    if any(c["ecran"] not in disponibles for c in visuel["captures"]):
+        raise IdeeInvalide("capture indisponible")
+
+
+def _ajouter_criteres(idee, brute, profil):
+    """Critères de variété, vérifiés contre les listes fermées du profil. Modifie `idee`."""
+    criteres, fmt = profil["criteres"], idee["format"]
+    themes = variete.themes_possibles(profil)
+    captures = variete.captures_disponibles(profil)
+    for c in ("theme", "angle", "style_visuel", "type_accroche", "structure"):
+        idee[c] = _choix(brute.get(c), themes if c == "theme" else criteres[c], c)
+    theme, style = themes[idee["theme"]], criteres["style_visuel"][idee["style_visuel"]]
+    if theme.get("formats") and fmt not in theme["formats"]:
+        raise IdeeInvalide("format impossible pour ce thème")
+    if fmt not in style["formats"]:
+        raise IdeeInvalide("style visuel impossible pour ce format")
+    idee["region"] = ""
+    if idee["destination"]:
+        connue = variete.region(profil, idee["destination"])
+        if not connue:
+            raise IdeeInvalide("destination hors de la liste du profil")
+        idee["destination"], idee["region"] = connue
+    elif theme.get("destination") or style.get("exige") == "destination":
+        raise IdeeInvalide("destination obligatoire pour ce thème ou ce style")
+    if style.get("exige") == "captures" and idee["visuel"]["type"] != "captures":
+        raise IdeeInvalide("style visuel sans capture")
+    _cles_captures(idee["visuel"], captures)
+    idee["article"] = _texte(brute.get("article"), 150, obligatoire=bool(theme.get("article")), nom="article")
+    # Aucun chiffre inventé : seuls ceux du profil sont admis (l'agent Instagram ajoute ceux des données réelles)
+    admis = variete.nombres(" ".join([profil["description"], profil["appel_action"]]
+                                     + [f"{f['libelle']} {f['description']}" for f in profil["fonctionnalites"]]))
+    publies = [idee["accroche"], idee["texte"], idee["appel_action"], " ".join(idee["hashtags"])]
+    publies += [x for s in idee["slides"] for x in (s["titre"], s["texte"])]
+    publies += [x for p in idee["plans"] for x in (p["surimpression"], p["voix_off"])]
+    if variete.nombres("\n".join(publies)) - admis:
+        raise IdeeInvalide("chiffre absent du profil")
+
+
+def normaliser(brute, produit, fonctionnalites_verifiees, profil=None):
     """Reconstruit une idée proposée par le modèle. `fonctionnalites_verifiees` : clés des fonctionnalités dont la
-    présence a été vérifiée dans le dépôt ; une idée qui en cite une autre est refusée (IdeeInvalide)."""
+    présence a été vérifiée dans le dépôt ; une idée qui en cite une autre est refusée (IdeeInvalide). `profil` : avec
+    des `criteres`, l'idée doit aussi porter les siens et ne citer aucun chiffre absent du profil."""
+    avec_criteres = bool(profil and profil.get("criteres"))
     if not isinstance(brute, dict):
         raise IdeeInvalide("idée : objet attendu")
     fmt = _choix(brute.get("format"), FORMATS, "format")
@@ -144,7 +193,9 @@ def normaliser(brute, produit, fonctionnalites_verifiees):
     reseaux = [_choix(r, RESEAUX, "reseaux") for r in _liste(brute.get("reseaux"), "reseaux", 2)]
     idee["reseaux"] = sorted(set(reseaux)) or ["instagram"]
     fonctions = [_texte(f, 60, nom="fonctionnalite") for f in _liste(brute.get("fonctionnalites"), "fonctionnalites", 6)]
-    if not fonctions:
+    theme = (profil["criteres"]["theme"].get(str(brute.get("theme") or "").strip().lower()) or {}) if avec_criteres \
+        else {"fonctionnalite": True}
+    if not fonctions and theme.get("fonctionnalite"):
         raise IdeeInvalide("aucune fonctionnalité citée")
     if any(f not in fonctionnalites_verifiees for f in fonctions):
         raise IdeeInvalide("fonctionnalité non vérifiée dans le dépôt")
@@ -174,6 +225,8 @@ def normaliser(brute, produit, fonctionnalites_verifiees):
         if sum(p["duree_s"] for p in idee["plans"]) > (60 if fmt == "story" else 90):
             raise IdeeInvalide("vidéo trop longue")
         idee["ambiance_musicale"] = _texte(brute.get("ambiance_musicale"), MAX["court"], nom="ambiance_musicale")
+    if avec_criteres:
+        _ajouter_criteres(idee, brute, profil)
     maintenant = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     idee.update({"id": uuid.uuid4().hex[:12], "produit": produit, "statut": "draft", "motif_refus": "",
                  "texte_propose": idee["texte"], "cree_le": maintenant, "modifie_le": maintenant})

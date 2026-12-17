@@ -40,6 +40,7 @@ liste refusées) ; une idée non conforme est écartée. Forme complète : `agen
 | `slides` | carrousel : `[{numero, titre, texte}]` |
 | `plans`, `ambiance_musicale` | réel et story : `[{numero, duree_s, ecran, surimpression, voix_off}]` |
 | `visuel` | `type` `image_generee` (description précise + `prompt_image` prêt à coller dans un générateur d'images) ou `captures` (description + liste `{ecran, etat, recadrage}`) ; captures obligatoires pour une capture mise en scène et un mini-tuto |
+| `theme`, `angle`, `style_visuel`, `type_accroche`, `structure`, `region`, `article` | critères de variété (profil avec `criteres`) ; `article` : titre de l'article de Wikipédia à lire pour une anecdote |
 | `fonctionnalites`, `destination` | fonctionnalités mises en avant (clés vérifiées dans le dépôt) ; destination de saison |
 | `creneau` | meilleur créneau de publication : `{jour, heure, raison}` |
 | `statut` | `draft`, `approved`, `rejected` ou `published` |
@@ -52,6 +53,28 @@ Par défaut **3 publications par semaine**, réglable par produit (de 1 à 14 : 
 meilleurs créneaux du profil (dans son ordre de préférence), les idées validées d'abord, puis les brouillons (signalés
 « à valider »), en respectant le jour conseillé par chaque idée. Une idée n'est placée qu'une fois ; un créneau sans
 idée est signalé (« lance une génération »). Replanifier une semaine remplace son planning.
+
+### 3 bis. Varier les publications (profil avec `criteres`)
+
+Chaque idée de Mon guide porte cinq critères (thème, format, angle, style visuel, type d'accroche), une structure de
+texte et une région, pris dans les listes fermées du profil. Treize thèmes : séjour, lieu à découvrir, bar et café, table
+ou marché, musée ou monument, **le saviez-vous** (article de Wikipédia), **conseil de voyage**, **jeu**, fonctionnalité
+de l'application (dès qu'une capture est disponible), organisation, coulisses, sondage (stories) et étape demandée par
+un établissement (réservé).
+
+Les règles sont contrôlées par le code (`variete.py`), avec les valeurs du profil (`variete`) :
+
+- deux publications à la suite diffèrent sur 4 critères au moins, jamais le même thème ni le même style ;
+- sur 9 publications : 5 thèmes, 3 formats et 4 styles au moins, 3 séjours au plus ;
+- une région ne revient pas dans les 5 suivantes, une ville pas avant 60 jours ;
+- ni accroche, ni forme de texte, ni appel à l'action repris des 10 dernières ;
+- pas d'idée trop proche des 30 dernières ni d'une idée refusée « trop ressemblant » depuis 30 jours ;
+- aucun chiffre absent du profil.
+
+À la génération, une idée trop proche est écartée et redemandée au modèle (2 fois au plus). `planifier(produit,
+prochaines=9)` complète les 9 prochains créneaux avec **deux idées chacun**, et 3 stories la semaine suivante. Un
+créneau sans idée conforme reste vide et le compte rendu le dit. `apercu` montre le tout et l'état des règles,
+`choisir` retient l'une des deux idées. Un profil sans `criteres` garde le fonctionnement simple.
 
 ### 4. S'ancrer dans le code et les données réelles de l'application
 

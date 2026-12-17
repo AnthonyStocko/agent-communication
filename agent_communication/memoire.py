@@ -10,8 +10,9 @@ import datetime
 import difflib
 import re
 
+from agent_communication import catalogue as profils
 from agent_communication import format_idee as schema
-from agent_communication import stockage
+from agent_communication import planning, stockage
 from agent_communication.erreurs import ErreurCommunication
 
 DECISIONS = {"valider": "approved", "editer": None, "refuser": "rejected", "publier": "published"}
@@ -105,7 +106,10 @@ def decider(id_idee, decision, texte=None, motif=None):
                                      "format": idee["format"], "objectif": idee["objectif"], "motif": motif,
                                      "fonctionnalites": idee.get("fonctionnalites", [])})
         del memoire["decisions"][:-MAX_DECISIONS]
-        if nouveau_texte is not None and nouveau_texte != avant:
+        if decision == "refuser" and idee["produit"] in (tous := profils.charger_tous()):
+            planning.liberer(donnees, tous[idee["produit"]], idee["id"])
+        # le texte d'un séjour demandé par un établissement cite un tiers : jamais donné au modèle en exemple
+        if nouveau_texte is not None and nouveau_texte != avant and not idee.get("etablissement"):
             memoire["modifications"].append({
                 "date": idee["modifie_le"], "id": idee["id"], "format": idee["format"],
                 "propose": idee.get("texte_propose", avant)[:MAX_TEXTE_MEMOIRE],
