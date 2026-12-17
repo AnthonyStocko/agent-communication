@@ -933,9 +933,6 @@ class TestSiteLivraison(BaseSite):
 
 SYLLABES = ("bra", "cou", "del", "fri", "gal", "hor", "lam", "mir", "nov", "pal", "rud", "sol", "tur", "ver", "zin")
 MOTS = [a + b + c for a in SYLLABES for b in SYLLABES for c in SYLLABES[:4]]
-FORMES = ("{c}", "{q}\n\n{p}", "{p}\n\n{c}", "{c}\n\n{l3}", "{p}\n\n{p}", "{q}\n\n{l3}\n\n{c}", "{p}\n\n{l4}", "{c}\n\n{p}\n\n{q}",
-          "{p}", "{l3}\n\n{p}", "{c}\n\n{c}\n\n{p}", "{q}\n\n{c}", "{l4}\n\n{q}", "{p}\n\n{q}", "{p}\n\n{p}\n\n{c}", "{c}\n\n{l4}\n\n{q}")
-
 
 class Redacteur:
     """Faux modèle : idées conformes au profil, tirées au hasard (graine fixe), donc de variété quelconque."""
@@ -960,7 +957,7 @@ class Redacteur:
         villes = [v for s in self.p["villes"].values() for v in s]
         brute = idee_brute(fmt, theme=theme, style_visuel=style, angle=a.choice(list(crit["angle"])),
                            type_accroche=a.choice(list(crit["type_accroche"])), structure=a.choice(list(crit["structure"])),
-                           accroche=self.mots(6).capitalize(), texte=a.choice(FORMES).format(**blocs),
+                           accroche=self.mots(6).capitalize(), texte="\n\n".join(blocs[a.choice(list(blocs))] for _ in range(a.randint(2, 4))),
                            appel_action=self.mots(5).capitalize(), article="Article", hashtags=["#voyage"],
                            destination=a.choice(villes)["ville"],
                            fonctionnalites=["carte"] if crit["theme"].get(theme, {}).get("fonctionnalite") else [])
