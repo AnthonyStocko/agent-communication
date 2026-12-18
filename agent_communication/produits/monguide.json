@@ -354,32 +354,32 @@
   },
   "stories_hebdo": 3,
   "captures": [
-    {"cle": "accueil", "ecran": "accueil, liste des séjours (2 à 3 séjours de démonstration)", "disponible": false},
+    {"cle": "accueil", "ecran": "accueil, liste des séjours (2 à 3 séjours de démonstration)", "disponible": true},
     {
       "cle": "planif_destination",
       "ecran": "formulaire de planification, étape destination remplie",
-      "disponible": false
+      "disponible": true
     },
-    {"cle": "planif_dates", "ecran": "étape dates, calendrier ouvert", "disponible": false},
-    {"cle": "planif_hebergement", "ecran": "étape hébergement remplie", "disponible": false},
-    {"cle": "planif_deplacements", "ecran": "étape déplacements", "disponible": false},
-    {"cle": "planif_profil", "ecran": "étape profil, les trois rythmes visibles", "disponible": false},
-    {"cle": "programme_jour", "ecran": "programme d'un jour : lieux, horaires, temps libre", "disponible": false},
-    {"cle": "etape_detail", "ecran": "fiche d'une étape : horaires et temps de trajet", "disponible": false},
-    {"cle": "carte", "ecran": "carte d'un jour, légende par groupe visible", "disponible": false},
-    {"cle": "categories", "ecran": "choix des catégories de lieux", "disponible": false},
+    {"cle": "planif_dates", "ecran": "étape dates, calendrier ouvert", "disponible": true},
+    {"cle": "planif_hebergement", "ecran": "étape hébergement remplie", "disponible": true},
+    {"cle": "planif_deplacements", "ecran": "étape déplacements", "disponible": true},
+    {"cle": "planif_profil", "ecran": "étape profil, les trois rythmes visibles", "disponible": true},
+    {"cle": "programme_jour", "ecran": "programme d'un jour : lieux, horaires, temps libre", "disponible": true},
+    {"cle": "etape_detail", "ecran": "carte d'une étape dans le programme : horaires, catégorie, itinéraire", "disponible": true},
+    {"cle": "carte", "ecran": "carte d'un jour, légende par groupe visible", "disponible": true},
+    {"cle": "categories", "ecran": "« Ajouter une étape » : choix du type de lieu", "disponible": true},
     {"cle": "bar_cafe", "ecran": "ajout d'un lieu « Bar et café » au programme", "disponible": false},
-    {"cle": "petit_patrimoine", "ecran": "lieu « Petit patrimoine » dans le programme", "disponible": false},
-    {"cle": "favoris", "ecran": "liste des favoris (3 lieux ou plus)", "disponible": false},
-    {"cle": "partage", "ecran": "invitation de participants (adresse fictive)", "disponible": false},
-    {"cle": "export_pdf", "ecran": "première page du PDF exporté", "disponible": false},
-    {"cle": "tricount", "ecran": "lien Tricount dans le séjour", "disponible": false},
-    {"cle": "relecture_ia", "ecran": "propositions de l'assistant IA", "disponible": false},
+    {"cle": "petit_patrimoine", "ecran": "lieu « Petit patrimoine » dans le programme", "disponible": true},
+    {"cle": "favoris", "ecran": "onglet Favoris : liste des séjours enregistrés", "disponible": true},
+    {"cle": "partage", "ecran": "participants du séjour (compte et participants fictifs)", "disponible": true},
+    {"cle": "export_pdf", "ecran": "fenêtre « Exporter le séjour en PDF »", "disponible": true},
+    {"cle": "tricount", "ecran": "lien Tricount dans le séjour", "disponible": true},
+    {"cle": "relecture_ia", "ecran": "propositions de l'assistant IA", "disponible": true},
     {
       "cle": "reajustement_avant",
-      "ecran": "planning d'un jour avant un retard ou un changement de météo",
-      "disponible": false
+      "ecran": "programme d'un jour avant un changement d'horaires",
+      "disponible": true
     },
-    {"cle": "reajustement_apres", "ecran": "même jour, planning réajusté", "disponible": false}
+    {"cle": "reajustement_apres", "ecran": "panneau « Planning réajusté » listant les changements", "disponible": true}
   ]
 }

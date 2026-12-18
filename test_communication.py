@@ -1129,9 +1129,11 @@ class TestCriteres(BaseVariete):
         for t in ("anecdote", "conseil_voyage", "jeu", "organisation"):
             self.assertIn(t, themes)
         self.assertNotIn("etablissement", themes)                   # réservé à l'inscription
-        self.assertNotIn("fonctionnalite", themes)                  # pas encore de capture
-        self.profil["captures"][0]["disponible"] = True
-        self.assertIn("fonctionnalite", variete.themes_possibles(self.profil))
+        self.assertIn("fonctionnalite", themes)                     # captures livrées le 18 décembre 2026
+        self.assertEqual(sum(c["disponible"] for c in self.profil["captures"]), 18)
+        for c in self.profil["captures"]:
+            c["disponible"] = False
+        self.assertNotIn("fonctionnalite", variete.themes_possibles(self.profil))
 
     def test_idee_conforme(self):
         i = self.normaliser(theme="anecdote", format="post_image", style_visuel="affiche", destination="colmar",
@@ -1144,7 +1146,9 @@ class TestCriteres(BaseVariete):
         for c in ("theme", "angle", "style_visuel", "type_accroche", "structure"):
             self.refuse(c, **{"theme": "jeu", **post, c: "autre"})
         self.refuse("theme", theme="etablissement", **post)
-        self.refuse("theme", theme="fonctionnalite", **post)
+        sans_capture = [{**x, "disponible": False} for x in self.profil["captures"]]
+        with mock.patch.dict(self.profil, {"captures": sans_capture}):
+            self.refuse("theme", theme="fonctionnalite", **post)
         self.refuse("format impossible", theme="sondage", **post)
         self.refuse("style visuel impossible", theme="jeu", format="post_image", style_visuel="mosaique")
         self.refuse("destination hors", theme="sejour", destination="Atlantide", **post)
@@ -1181,9 +1185,9 @@ class TestGenerationVariee(BaseVariete):
         communication.generer("monguide", 5)
         c = self.modele.consignes[0]
         for attendu in ("anecdote :", "conseil_voyage :", "jeu :", "Wikipédia", "ne montrent PAS",
-                        "aucune capture de l'application n'est disponible"):
+                        "- fonctionnalite :", "ecran (", "reajustement_apres ("):
             self.assertIn(attendu, c)
-        for absent in ("- fonctionnalite :", "- etablissement :", "- sondage :", "- ecran ("):
+        for absent in ("- etablissement :", "- sondage :", "bar_cafe (capture"):
             self.assertNotIn(absent, c)
 
     def test_idee_trop_proche_regeneree(self):
